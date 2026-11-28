@@ -161,7 +161,7 @@ public class TownProps
         public float phase, pop;
     }
 
-    const float CanHeight = 75f;
+    const float CanHeight = 55f;
     const float CanDrop = 40f;        // how far below the building baseline the bonus can sits, so it stands on the road
     const int MaxCans = 1;
     readonly List<Can> cans = new List<Can>();
@@ -1182,18 +1182,15 @@ public class TownProps
         canTimer = Random.Range(25f, 70f);
         if (cans.Count >= MaxCans) return;
 
-        var frames = Frames(new Def { File = "trash-can" });
-        if (frames == null) return;
-
         var go = new GameObject("bonus-trash-can", typeof(RectTransform));
         var rt = go.GetComponent<RectTransform>();
         rt.SetParent(litLayer != null ? litLayer : layer, false); // same layer as the lit lamps, so the can is drawn in front of them
         rt.anchorMin = rt.anchorMax = Vector2.zero;
         rt.pivot = new Vector2(0.5f, 0f);
         var img = go.AddComponent<Image>();
-        img.sprite = frames[0];
+        img.sprite = ProceduralArt.TrashCan(); // drawn once in code (same sprite for every can)
         float h = CanHeight * SizeScale;
-        rt.sizeDelta = new Vector2(h * frames[0].rect.width / frames[0].rect.height, h);
+        rt.sizeDelta = new Vector2(h * ProceduralArt.CanW / ProceduralArt.CanH, h);
 
         var btn = go.AddComponent<Button>();
         btn.targetGraphic = img;
@@ -1354,7 +1351,7 @@ public class TownProps
 
     void ReleaseUnused()
     {
-        var used = new HashSet<string> { "trash-can", "explosion", "light" };
+        var used = new HashSet<string> { "explosion", "light" };
         if (runner != null) used.Add(RunnerDef.File);
         if (pendingComets > 0 || comets.Exists(c => c.rt != null)) used.Add(CometDef.File);
         if (drone != null && drone.variant >= 0) used.Add(DroneVariants[drone.variant].File);
