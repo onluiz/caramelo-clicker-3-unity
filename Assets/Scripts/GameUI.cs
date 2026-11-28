@@ -94,7 +94,7 @@ public class GameUI
     TownProps town;
     double worldX; // how far the dog has run, in canvas px; the world is fixed and the camera follows him
     RectTransform groundBand;
-    Image groundImage, groundEdge;
+    Image groundImage, groundEdge, groundFill, groundFillEdge;
     bool moonGround;
     int lunarBuilding = -2;
     static readonly Color GroundColor = new Color(0.93f, 0.62f, 0.3f, 1f);
@@ -1584,6 +1584,12 @@ public class GameUI
             else { Anchors(rightPanel, leftW, 0f, 1f, 1f); rightPanel.localScale = Vector3.one; }
         }
 
+        if (groundFill != null)
+        {
+            float inset = pxPerUnit > 0f ? safe.xMin / (pxPerUnit * gameScale) : 0f;
+            groundFill.rectTransform.sizeDelta = new Vector2(inset > 0f ? inset + 40f : 0f, 0f);
+        }
+
         LayoutTabs(tabsBottom, tabsTop);
         Box(buyBarRt, new Vector2(0f, barBottom), new Vector2(1f, barTop), new Vector2(14f, 0f), new Vector2(-14f, 0f));
 
@@ -1777,6 +1783,20 @@ public class GameUI
         groundBand.offsetMin = Vector2.zero;
         groundBand.offsetMax = new Vector2(0f, -GroundTop);
 
+        // Dirt that continues to the left screen edge, under the notch / system bars (the panel itself stops at the safe area).
+        groundFill = NewImage(groundBand, "NotchFill", null, GroundColor);
+        groundFill.rectTransform.anchorMin = new Vector2(0f, 0f);
+        groundFill.rectTransform.anchorMax = new Vector2(0f, 1f);
+        groundFill.rectTransform.pivot = new Vector2(1f, 0.5f);
+        groundFill.rectTransform.anchoredPosition = Vector2.zero;
+        groundFill.rectTransform.sizeDelta = Vector2.zero;
+        groundFill.rectTransform.SetSiblingIndex(0);
+        groundFillEdge = NewImage(groundFill.rectTransform, "Edge", null, GroundEdgeColor);
+        groundFillEdge.rectTransform.anchorMin = new Vector2(0f, 1f);
+        groundFillEdge.rectTransform.anchorMax = new Vector2(1f, 1f);
+        groundFillEdge.rectTransform.pivot = new Vector2(0.5f, 1f);
+        groundFillEdge.rectTransform.sizeDelta = new Vector2(0f, 5f);
+
         var edge = NewImage(groundBand, "Edge", null, GroundEdgeColor);
         groundEdge = edge;
         edge.rectTransform.anchorMin = new Vector2(0f, 1f);
@@ -1864,6 +1884,8 @@ public class GameUI
         sky.Moon = moon;
         groundImage.color = moon ? MoonColor : GroundColor;
         groundEdge.color = moon ? MoonEdgeColor : GroundEdgeColor;
+        groundFill.color = groundImage.color;
+        groundFillEdge.color = groundEdge.color;
         for (int i = 0; i < 2; i++)
         {
             asphalt[i].gameObject.SetActive(!moon);
