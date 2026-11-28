@@ -240,8 +240,10 @@ public class TownProps
 
     // Street lamps (pseudo slots after the banners): one in every gap between two buildings of a district, and one
     // every LampEvery along the open road, never inside a district.
-    static readonly Def LampDef = new Def { File = "street-lamp-off", Height = 130f };       // by day
-    static readonly Def LampOnDef = new Def { File = "street-lamp-on", Height = 130f };      // lit copy drawn above the night shade
+    // The lamp is drawn in code (ProceduralArt.StreetLamp): a wooden post with a glass lantern. Its lit copy (just the
+    // glass, warm yellow) is drawn above the night shade. LampDef has no file, it only marks lamp slots.
+    static readonly Def LampDef = new Def { File = "street-lamp", Height = 130f };
+    const float LampW = ProceduralArt.LampW, LampH = ProceduralArt.LampH;
     public const float LightAlpha = 0.55f; // the light animation is kept soft
     const float GlowSize = 1100f, LampHeadFrac = 0.8f;
     RectTransform litLayer;
@@ -326,8 +328,7 @@ public class TownProps
 
         lapPx = MapMeters * PxPerMeter;
         slotTotal = slotCount + 2;
-        var lf = Frames(LampDef);
-        double lampHalf = LampDef.Height * SizeScale * (lf != null ? lf[0].rect.width / lf[0].rect.height : 0.25f) * 0.5;
+        double lampHalf = LampW * 0.5;
         // The slot's reach decides when it is built and destroyed, so it has to cover everything drawn for the lamp:
         // the glow, and the lunar flower beside it (shifted sideways, so it sticks out past the pole).
         double flowerReach = (FlowerDef.Offset + FlowerDef.Height * FlowerDef.FrameW / FlowerDef.FrameH * 0.5f) * SizeScale;
@@ -1227,7 +1228,7 @@ public class TownProps
         var inst = new Inst { slot = slot, x = x, half = slotHalf[slot] };
         if (slot >= slotCount)
         {
-            inst.banner = slot < slotCount + 2 ? SpawnBanner(BannerText[slot - slotCount]) : MakeLampLight(Spawn(LampDef, popIn));
+            inst.banner = slot < slotCount + 2 ? SpawnBanner(BannerText[slot - slotCount]) : MakeLampLight(SpawnLamp(popIn));
             insts.Add(inst);
             return;
         }
@@ -1258,20 +1259,37 @@ public class TownProps
     Prop MakeLampLight(Prop p)
     {
         if (p == null || litLayer == null) return p;
-        var on = Frames(LampOnDef);
-        if (on == null) return p;
 
         p.rt.SetParent(litLayer, false); // the unlit lamp shares the lit one's layer, so both (and the flower) draw in front of the buildings
 
-        var g =NewLightImage(litLayer, "lamp-glow", GlowSprite());
+        var g = NewLightImage(litLayer, "lamp-glow", GlowSprite());
         g.rectTransform.sizeDelta = new Vector2(GlowSize, GlowSize);
         g.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-        var l = NewLightImage(litLayer, "lamp-lit", on[0]);
+
+        // The lit copy: just the glass (a sprite of the same size), faded in over the unlit lamp.
+        var l = NewLightImage(litLayer, "lamp-lit", ProceduralArt.StreetLamp(true));
         l.rectTransform.sizeDelta = p.rt.sizeDelta;
         l.rectTransform.pivot = new Vector2(0.5f, 0f);
+
         p.lit = l.rectTransform; p.litImg = l;
         p.glow = g.rectTransform; p.glowImg = g;
         return p;
+    }
+
+    // Street lamp: one Image, using a sprite that ProceduralArt rasterizes once (a wooden post with a lantern).
+    Prop SpawnLamp(bool popIn)
+    {
+        var go = new GameObject("street-lamp", typeof(RectTransform));
+        var rt = go.GetComponent<RectTransform>();
+        rt.SetParent(layer, false);
+        rt.anchorMin = rt.anchorMax = Vector2.zero;
+        rt.pivot = new Vector2(0.5f, 0f);
+        rt.sizeDelta = new Vector2(LampW, LampH);
+        var img = go.AddComponent<Image>();
+        img.raycastTarget = false;
+        img.sprite = ProceduralArt.StreetLamp(false);
+
+        return new Prop { def = LampDef, rt = rt, img = img, frames = new Sprite[1], pop = popIn ? 0f : 1f };
     }
 
     static Image NewLightImage(RectTransform parent, string name, Sprite sprite)
@@ -1340,8 +1358,6 @@ public class TownProps
         if (runner != null) used.Add(RunnerDef.File);
         if (pendingComets > 0 || comets.Exists(c => c.rt != null)) used.Add(CometDef.File);
         if (drone != null && drone.variant >= 0) used.Add(DroneVariants[drone.variant].File);
-        foreach (var inst in insts)
-            if (inst.banner != null && inst.banner.def == LampDef) { used.Add(LampDef.File); used.Add(LampOnDef.File); }
         foreach (var inst in insts)
             if (inst.flower != null) used.Add(FlowerDef.File);
         foreach (var inst in insts)
