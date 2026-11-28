@@ -27,9 +27,9 @@ public class TownProps
     static readonly Def[] Defs =
     {
         // The stall grows with the "O Início" upgrades: bare, then stocked and patched (1-2), then repaired with a sign (3+).
-        new Def { Building = "o-inicio", File = "dog-stall", Height = 120f, MaxStall = 0 },
-        new Def { Building = "o-inicio", File = "stall-bad-full", Height = 115.6f, MinStall = 1, MaxStall = 2 },
-        new Def { Building = "o-inicio", File = "stall-good-full", Height = 122.7f, MinStall = 3 },
+        new Def { Building = "o-inicio", File = "dog-stall", Height = 121.9f, MaxStall = 0 },
+        new Def { Building = "o-inicio", File = "stall-bad-full", Height = 121.9f, MinStall = 1, MaxStall = 2 },
+        new Def { Building = "o-inicio", File = "stall-good-full", Height = 121.9f, MinStall = 3 },
         new Def { Building = "venda-petiscos", Slot = "o-inicio", File = "stall-treats", Height = 21f, Offset = -26f, Lift = 39f, MaxStall = 0 }, // on the bare stall's counter, left
         new Def { Building = "racao-caramelo", Slot = "o-inicio", File = "stall-feed", Height = 31f, Offset = 26f, Lift = 39f, MaxStall = 0 }, // same stall, right
         // hidden for now: new Def { Building = "drone-entregas", File = "red-drone", Cols = 5, Frames = 17, FrameW = 357, FrameH = 282, Height = 100f, Air = 190f, Bob = true },
@@ -1363,7 +1363,7 @@ public class TownProps
 
         var drop = new List<string>();
         foreach (var kv in Cache)
-            if (!used.Contains(kv.Key)) drop.Add(kv.Key);
+            if (!used.Contains(kv.Key) && !ProceduralArt.IsProp(kv.Key)) drop.Add(kv.Key);
 
         foreach (var key in drop)
         {
@@ -1585,6 +1585,14 @@ public class TownProps
     static Sprite[] Frames(Def def)
     {
         if (Cache.TryGetValue(def.File, out var cached) && cached != null && cached.Length > 0 && cached[0] != null) return cached;
+
+        var drawn = ProceduralArt.Prop(def.File); // props drawn in code (the stall) never touch Resources
+        if (drawn != null)
+        {
+            var one = new[] { drawn };
+            Cache[def.File] = one;
+            return one;
+        }
 
         var tex = Resources.Load<Texture2D>("Props/" + def.File);
         if (tex == null)
