@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 // All sprites are drawn at startup from signed distance functions, so the game ships with no image files.
-public static class ProceduralArt
+public static partial class ProceduralArt
 {
     static Sprite goldenBone, blob, rounded, gradient, gear, musicOn, musicOff;
     static readonly Sprite[] icons = new Sprite[12];
@@ -74,11 +74,27 @@ public static class ProceduralArt
         // Composites one anti-aliased shape over what is already painted. `grow` inflates the shape (used for outlines).
         public void Fill(Func<Vector2, float> sdf, Color col, float grow = 0f)
         {
+            FillRect(sdf, col, grow, 0, 0, width - 1, height - 1);
+        }
+
+        // Same, but only visits the pixels inside lo..hi (sprite units), which must cover the shape and its `grow`.
+        public void Fill(Func<Vector2, float> sdf, Color col, float grow, Vector2 lo, Vector2 hi)
+        {
+            float unit = height * 0.5f;
+            FillRect(sdf, col, grow,
+                Mathf.Max(0, Mathf.FloorToInt(lo.x * unit + width * 0.5f)),
+                Mathf.Max(0, Mathf.FloorToInt(lo.y * unit + height * 0.5f)),
+                Mathf.Min(width - 1, Mathf.CeilToInt(hi.x * unit + width * 0.5f)),
+                Mathf.Min(height - 1, Mathf.CeilToInt(hi.y * unit + height * 0.5f)));
+        }
+
+        void FillRect(Func<Vector2, float> sdf, Color col, float grow, int x0, int y0, int x1, int y1)
+        {
             float unit = height * 0.5f;
             float pixel = 1f / unit;
-            for (int y = 0; y < height; y++)
+            for (int y = y0; y <= y1; y++)
             {
-                for (int x = 0; x < width; x++)
+                for (int x = x0; x <= x1; x++)
                 {
                     var p = new Vector2((x + 0.5f - width * 0.5f) / unit, (y + 0.5f - height * 0.5f) / unit);
                     float a = Mathf.Clamp01(0.5f - (sdf(p) - grow) / pixel) * col.a;

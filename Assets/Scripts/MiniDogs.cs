@@ -196,7 +196,7 @@ public class MiniDogs
                     m.shadow.gameObject.SetActive(true);
                     m.mode = Mode.Go;
                 }
-                SetFrame(m, 45, 12, CatchUpFps); // legs flailing on the way down
+                SetFrame(m, DogRig.SprintStart, DogRig.GaitCount, CatchUpFps); // legs flailing on the way down
             }
             else
             {
@@ -227,7 +227,7 @@ public class MiniDogs
                     float v = Mathf.Clamp(dx * 2.5f, -CatchUpSpeed, CatchUpSpeed);
                     m.x += v * dt;
                     m.face = dx >= 0f ? 1 : -1;
-                    SetFrame(m, 45, 12, CatchUpFps);
+                    SetFrame(m, DogRig.SprintStart, DogRig.GaitCount, CatchUpFps);
                 }
                 else if (m.mode == Mode.Run)
                 {

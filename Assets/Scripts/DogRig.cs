@@ -4,14 +4,16 @@ using UnityEngine.UI;
 // Plays Caramelo's pixel-art animations. He sits while there is no income, then walks, runs and sprints
 // as petiscos/second grow. Fast clicking pushes him up a gear and speeds up the animation.
 //
-// Frames come from Resources/Caramelo/caramelo-sheet.png, a compact sheet cut from the web game's
-// caramelo.png (120x120 cells, 10 per row): sit_1 (0-16), walk_2_loop (17-27), walk_1 (28-44),
-// sprint_1_loop (45-56), sprint_2_loop (57-68).
+// Frames are drawn in code by ProceduralArt.DogFrame (see ProceduralDog.cs), 120x120 cells like the old sheet:
+// sit (0-7), seated loop (8-15), walk (16-27), run (28-39), sprint (40-51), happy walk (52-63).
 public class DogRig
 {
     const int CellSize = 120;
-    const int Columns = 10;
-    const int FrameCount = 69;
+    public const int SitFrames = 8;                    // standing -> seated: frames 0..7
+    public const int SeatedStart = 8, SeatedCount = 8; // looping seated pose
+    public const int WalkStart = 16, RunStart = 28, SprintStart = 40, HappyStart = 52;
+    public const int GaitCount = 12;                   // frames in each walk/run/sprint cycle
+    public const int FrameCount = 64;
 
     // Pixel-art scale: 3 screen pixels per sprite pixel.
     const float Scale = 3f;
@@ -29,19 +31,19 @@ public class DogRig
         public Clip(int start, int count, bool loop) { this.start = start; this.count = count; this.loop = loop; }
     }
 
-    static readonly Clip Sit = new Clip(0, 17, false);
-    static readonly Clip Seated = new Clip(6, 11, true); // last 11 frames of sit_1
+    static readonly Clip Sit = new Clip(0, SitFrames, false);
+    static readonly Clip Seated = new Clip(SeatedStart, SeatedCount, true);
     static readonly Clip[] GaitClips =
     {
-        new Clip(17, 11, true), // walk_2_loop
-        new Clip(45, 12, true), // sprint_1_loop
-        new Clip(57, 12, true), // sprint_2_loop
+        new Clip(WalkStart, GaitCount, true),
+        new Clip(RunStart, GaitCount, true),
+        new Clip(SprintStart, GaitCount, true),
     };
-    static readonly Clip WalkHappy = new Clip(28, 17, true); // walk_1, used for the upper half of the walk gait
+    static readonly Clip WalkHappy = new Clip(HappyStart, GaitCount, true); // tail wagging, tongue out: upper half of the walk gait
 
     // Animation speed (frames/second) inside each gait, and where each gait sits on the effort scale.
-    static readonly float[] FpsMin = { 8f, 12f, 15f };
-    static readonly float[] FpsMax = { 13f, 18f, 24f };
+    static readonly float[] FpsMin = { 18f, 22f, 26f };
+    static readonly float[] FpsMax = { 28f, 30f, 40f };
     static readonly float[] EffortMin = { 0.03f, 1.2f, 2.6f };
     static readonly float[] EffortMax = { 1.2f, 2.6f, 5f };
 
@@ -51,12 +53,11 @@ public class DogRig
     const float GaitHysteresis = 0.35f;
     // Ground covered per animation frame: sprinting strides are much longer than walking ones,
     // so the world has to scroll faster than the frame rate alone suggests.
-    static readonly float[] StridePerFrame = { 15.5f, 30f, 44f };
-    float stridePx = 15.5f;
+    static readonly float[] StridePerFrame = { 6.5f, 16f, 25f };
+    float stridePx = 6.5f;
 
     readonly RectTransform rootRt, spriteRt;
     readonly Image spriteImage;
-    readonly Sprite[] frames = new Sprite[FrameCount];
     readonly RectTransform[] speedLines = new RectTransform[6];
     readonly Image[] speedLineImages = new Image[6];
     readonly float[] speedLineY = new float[6];
@@ -83,14 +84,12 @@ public class DogRig
     public bool Running => StrideSpeed > 1f;
     public int Gait => gait;
     public float AnimFps => fps;
-    public Sprite Frame(int index) { return frames[Mathf.Clamp(index, 0, FrameCount - 1)]; }
+    public Sprite Frame(int index) { return ProceduralArt.DogFrame(index); }
     public static void GaitFrames(int g, out int start, out int count)
     {
         start = GaitClips[g].start;
         count = GaitClips[g].count;
     }
-    public const int SitFrames = 17;                  // lying-down animation: frames 0..16
-    public const int SeatedStart = 6, SeatedCount = 11; // looping seated pose
     public const float CellPx = CellSize, FeetBelow = 28f; // sprite cell size and rows from its centre down to the paws
     public const float FramesPerSecondSit = SitFps, FramesPerSecondSeated = SeatedFps;
 
@@ -127,8 +126,6 @@ public class DogRig
             rt.anchoredPosition = new Vector2(Random.Range(LineEndX, LineStartX), speedLineY[i]);
         }
 
-        LoadFrames();
-
         spriteRt = NewRect("Caramelo", rootRt);
         spriteRt.sizeDelta = new Vector2(CellSize * Scale, CellSize * Scale);
         spriteImage = spriteRt.gameObject.AddComponent<Image>();
@@ -145,31 +142,11 @@ public class DogRig
         return (RectTransform)go.transform;
     }
 
-    void LoadFrames()
-    {
-        var tex = Resources.Load<Texture2D>("Caramelo/caramelo-sheet");
-        if (tex == null)
-        {
-            Debug.LogError("Caramelo sprite sheet not found at Resources/Caramelo/caramelo-sheet");
-            return;
-        }
-
-        tex.filterMode = FilterMode.Point;
-        for (int i = 0; i < FrameCount; i++)
-        {
-            int col = i % Columns;
-            int row = i / Columns;
-            // Texture space starts at the bottom-left, the sheet is laid out from the top-left.
-            var rect = new Rect(col * CellSize, tex.height - (row + 1) * CellSize, CellSize, CellSize);
-            frames[i] = Sprite.Create(tex, rect, new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
-        }
-    }
-
     void ShowFrame(int index)
     {
         if (index == shownFrame) return;
         shownFrame = index;
-        spriteImage.sprite = frames[index];
+        spriteImage.sprite = ProceduralArt.DogFrame(index);
     }
 
     public void Poke()
