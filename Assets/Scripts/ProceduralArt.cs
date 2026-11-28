@@ -243,6 +243,62 @@ public static class ProceduralArt
         lampOn = on.ToSprite();
     }
 
+    // Bonus trash can, rasterized once at 1 px per UI px: a steel bin with a tapered body, ridges, a rim, a lid and a knob.
+    public const int CanW = 220, CanH = 278;
+    static Sprite trashCan;
+
+    public static Sprite TrashCan()
+    {
+        if (trashCan != null) return trashCan;
+        float unit = CanH * 0.5f;
+        // Shapes are given in px from the bottom, horizontally centered.
+        Vector2 Px(Vector2 p) { return new Vector2(p.x * unit, p.y * unit + CanH * 0.5f); }
+        Func<Vector2, float> Box(float hw, float y0, float y1, float r)
+        {
+            return p =>
+            {
+                var q = Px(p);
+                var d = new Vector2(Mathf.Abs(q.x) - hw + r, Mathf.Abs(q.y - (y0 + y1) * 0.5f) - (y1 - y0) * 0.5f + r);
+                return (Vector2.Max(d, Vector2.zero).magnitude + Mathf.Min(Mathf.Max(d.x, d.y), 0f) - r) / unit;
+            };
+        }
+        // Body: half width goes from wBot at the bottom to wTop at the top.
+        Func<Vector2, float> Body(float wBot, float wTop, float y0, float y1, float r)
+        {
+            return p =>
+            {
+                var q = Px(p);
+                float t = Mathf.Clamp01((q.y - y0) / (y1 - y0));
+                float hw = Mathf.Lerp(wBot, wTop, t);
+                var d = new Vector2(Mathf.Abs(q.x) - hw + r, Mathf.Abs(q.y - (y0 + y1) * 0.5f) - (y1 - y0) * 0.5f + r);
+                return (Vector2.Max(d, Vector2.zero).magnitude + Mathf.Min(Mathf.Max(d.x, d.y), 0f) - r) / unit;
+            };
+        }
+        Func<Vector2, float> Groove(float x, float y0, float y1)
+        {
+            return p =>
+            {
+                var q = Px(p);
+                return Sdf.Capsule(new Vector2(q.x, q.y), new Vector2(x, y0), new Vector2(x, y1), 7f) / unit;
+            };
+        }
+
+        var steel = new Color(0.60f, 0.66f, 0.72f);
+        var steelDark = new Color(0.43f, 0.49f, 0.56f);
+        var steelLight = new Color(0.74f, 0.80f, 0.85f);
+
+        var P = new Painter(CanW, CanH);
+        P.Fill(Body(74f, 88f, 0f, 214f, 12f), steel);
+        P.Fill(Box(84f, 0f, 16f, 8f), steelDark);                                   // foot band
+        foreach (float gx in new[] { -34f, 0f, 34f })
+            P.Fill(Groove(gx, 34f, 186f), steelDark);
+        P.Fill(Box(100f, 204f, 226f, 10f), steelDark);                              // rim
+        P.Fill(Box(92f, 222f, 258f, 17f), steelLight);                              // lid
+        P.Fill(Box(86f, 222f, 236f, 7f), steel);                                    // lid shade
+        P.Fill(Box(30f, 254f, 278f, 11f), steelDark);                               // knob
+        return trashCan = P.ToSprite();
+    }
+
     public static Sprite Gradient(Color top, Color bottom)
     {
         if (gradient != null) return gradient;
