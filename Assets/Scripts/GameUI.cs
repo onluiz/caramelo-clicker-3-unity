@@ -789,7 +789,7 @@ public class GameUI
     // The button offers the action the dog is not doing: the seated pose while he runs, a running pose while he sits.
     Image sitIcon;
     Sprite sitPose, runPose;
-    const int SitPoseFrame = DogRig.SitFrames - 1, RunPoseFrame = DogRig.WalkStart + 3; // last frame of the sit clip, and a mid-stride walk frame
+    const int SitPoseFrame = 16, RunPoseFrame = 21; // last frame of the sit clip, and a mid-stride walk frame
     const float PoseX = 26f, PoseY = 26f, PoseSize = 68f; // crop of the 120px cell around the dog (from its left and bottom edges)
 
     void RefreshSitLabel()
@@ -802,8 +802,7 @@ public class GameUI
     static Sprite CropPose(Sprite cell)
     {
         var r = cell.rect;
-        float k = r.width / DogRig.CellPx; // texture pixels per cell unit
-        return Sprite.Create(cell.texture, new Rect(r.x + PoseX * k, r.y + PoseY * k, PoseSize * k, PoseSize * k), new Vector2(0.5f, 0.5f), 100f * k, 0, SpriteMeshType.FullRect);
+        return Sprite.Create(cell.texture, new Rect(r.x + PoseX, r.y + PoseY, PoseSize, PoseSize), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
     }
 
     // The panel keeps its size relative to the screen while it fits; once the screen is too small it stops
