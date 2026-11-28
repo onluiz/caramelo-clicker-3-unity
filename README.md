@@ -71,7 +71,7 @@ Feche e reabra o Unity depois de criar as variáveis. Sem elas, o Unity pede as 
 
 ## Gerando o build para o Google Play
 
-1. Aumente o **Bundle Version Code** em *Project Settings > Player > Android > Other Settings*. O Play só aceita um número maior que o último enviado.
+1. Aumente o **Bundle Version Code** em *Edit > Project Settings > Player > Android > Other Settings*. O Play só aceita um número maior que o último enviado. Mantenha o campo **Version** com o mesmo número.
 2. Em *Build Profiles > Android*, marque **Build App Bundle (Google Play)** e gere o `.aab` em `Build/Android/` (pasta ignorada pelo Git).
 3. Suba o `.aab` no Play Console numa faixa de teste e, depois de validar, promova para produção. Envie também o `.symbols.zip` do mesmo build para ter crashes nativos legíveis.
 4. Volte o build target ativo para WebGL.
