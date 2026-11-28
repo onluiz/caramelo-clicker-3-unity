@@ -167,7 +167,8 @@ public class GameUI
     CanvasGroup toastGroup;
     Image musicIcon;
     float uiK = 1f; // overlay scale: compact on big landscape screens, like the HUD
-    TextMeshProUGUI buyLabelText, settingsTitleText, closeText, langText;
+    TextMeshProUGUI buyLabelText, settingsTitleText, closeText, langText, privacyText;
+    const string PrivacyUrl = "https://cachorrocaramelogame.com/clicker/privacidade/";
     TextMeshProUGUI ossosText, fragmentsText, cpsShadow;
     readonly List<RowView> blessingRows = new List<RowView>();
     float ascendConfirmTimer;
@@ -574,8 +575,8 @@ public class GameUI
         Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(700f, 80f));
 
         // The title and the close button stay fixed; everything between them scrolls when the panel is short.
-        const float SettingsTop = 110f, SettingsBottom = 150f;
-        float contentH = DevMode.Enabled ? 1096f : 664f;
+        const float SettingsTop = 110f, SettingsBottom = 174f;
+        float contentH = DevMode.Enabled ? 1204f : 772f;
         settingsFullH = SettingsTop + contentH + SettingsBottom;
         border.rectTransform.sizeDelta = new Vector2(780f, settingsFullH);
 
@@ -638,20 +639,25 @@ public class GameUI
         });
         awakeText.text = awake.Label();
 
+        var privacyBtn = NewButton(box, "PrivacyButton", "", 38, ProceduralArt.Hex("#8A5A2B"), Color.white, out _, out privacyText);
+        Place((RectTransform)privacyBtn.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -558f), new Vector2(640f, 96f));
+        privacyBtn.onClick.AddListener(() => Application.OpenURL(PrivacyUrl));
+        privacyText.text = Loc.T("Política de privacidade");
+
         var resetBtn = NewButton(box, "ResetButton", "", 38, ProceduralArt.Hex("#8A5A2B"), Color.white, out resetBg, out resetText);
-        Place((RectTransform)resetBtn.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -558f), new Vector2(640f, 96f));
+        Place((RectTransform)resetBtn.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -666f), new Vector2(640f, 96f));
         resetBtn.onClick.AddListener(OnResetClicked);
 
         if (DevMode.Enabled)
         {
             // Dev only (Editor / local builds): a divider and a heading, then an amount of petiscos to add to the balance.
             var divider = NewImage(box, "DevDivider", ProceduralArt.RoundedRect(), CardBorder, true);
-            Place(divider.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -682f), new Vector2(640f, 4f));
+            Place(divider.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -790f), new Vector2(640f, 4f));
             var devLabel = NewText(box, "DevLabel", "Dev Mode", 34, CardText, TextAlignmentOptions.Center, FontStyles.Bold);
-            Place(devLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -698f), new Vector2(640f, 48f));
+            Place(devLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -806f), new Vector2(640f, 48f));
 
             var nightBtn = NewButton(box, "ForceNightButton", "", 38, ProceduralArt.Hex("#8A5A2B"), Color.white, out _, out forceNightText);
-            Place((RectTransform)nightBtn.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -990f), new Vector2(640f, 96f));
+            Place((RectTransform)nightBtn.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -1098f), new Vector2(640f, 96f));
             nightBtn.onClick.AddListener(() =>
             {
                 sky.ForceNight = !sky.ForceNight;
@@ -660,7 +666,7 @@ public class GameUI
             forceNightText.text = "Forçar noite: desligado";
 
             var field = NewImage(box, "DevAmount", ProceduralArt.RoundedRect(), ProceduralArt.Hex("#2B1A0E"), true, true);
-            Place(field.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -774f), new Vector2(640f, 96f));
+            Place(field.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -882f), new Vector2(640f, 96f));
             var viewport = NewRect("Viewport", field.transform);
             Stretch(viewport);
             viewport.offsetMin = new Vector2(20f, 6f);
@@ -679,7 +685,7 @@ public class GameUI
             input.targetGraphic = field;
 
             var addBtn = NewButton(box, "DevAddButton", "Adicionar", 34, TabOn, Ink, out _, out _);
-            Place((RectTransform)addBtn.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -882f), new Vector2(640f, 96f));
+            Place((RectTransform)addBtn.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -990f), new Vector2(640f, 96f));
             addBtn.onClick.AddListener(() =>
             {
                 // Phone keyboards add spaces/zero-width chars and pt-BR users type "1.000.000" or "1,5e9".
@@ -705,7 +711,7 @@ public class GameUI
         }
 
         var closeBtn = NewButton(panel.transform, "CloseButton", "Fechar", 38, TabOn, Ink, out _, out closeText);
-        Place((RectTransform)closeBtn.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(640f, 96f));
+        Place((RectTransform)closeBtn.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 48f), new Vector2(640f, 96f));
         closeBtn.onClick.AddListener(() => SetSettingsOpen(false));
 
         BuildResetConfirm();
@@ -761,6 +767,7 @@ public class GameUI
         confirmCancelText.text = Loc.T("Cancelar");
         confirmOkText.text = Loc.T("Reiniciar");
         langText.text = Loc.T("Idioma: Português");
+        privacyText.text = Loc.T("Política de privacidade");
         awakeText.text = awake.Label();
         RefreshSitLabel();
 

@@ -98,6 +98,7 @@ public static partial class Loc
         { "Tela: sempre ligada", "Screen: always on" },
         { "Tela: apaga em {0} min", "Screen: sleeps after {0} min" },
         { "Reiniciar progresso", "Reset progress" },
+        { "Política de privacidade", "Privacy policy" },
         { "Reiniciar", "Reset" },
         { "Cancelar", "Cancel" },
         { "Isso apaga todo o seu progresso e não pode ser desfeito. Tem certeza?", "This erases all your progress and cannot be undone. Are you sure?" },
