@@ -32,23 +32,24 @@ public class TownProps
         new Def { Building = "o-inicio", File = "stall-good-full", Height = 122.7f, MinStall = 3 },
         new Def { Building = "venda-petiscos", Slot = "o-inicio", File = "stall-treats", Height = 21f, Offset = -26f, Lift = 39f, MaxStall = 0 }, // on the bare stall's counter, left
         new Def { Building = "racao-caramelo", Slot = "o-inicio", File = "stall-feed", Height = 31f, Offset = 26f, Lift = 39f, MaxStall = 0 }, // same stall, right
-        new Def { Building = "creche-caramelo", File = "creche-caramelo", Cols = 3, Frames = 8, FrameW = 431, FrameH = 428, Height = 190f }, // right after the stall
-        new Def { Building = "padaria", File = "padaria", Height = 190f },
         // hidden for now: new Def { Building = "drone-entregas", File = "red-drone", Cols = 5, Frames = 17, FrameW = 357, FrameH = 282, Height = 100f, Air = 190f, Bob = true },
+        new Def { Building = "padaria", File = "padaria", Height = 190f },
         new Def { Building = "faro-minerador", File = "mina-petiscos", Cols = 3, Frames = 9, FrameW = 256, FrameH = 234, Height = 200f, Lift = -26f },
         new Def { Building = "fabrica-de-petiscos", File = "fabrica-petiscos", Cols = 3, Frames = 9, FrameW = 256, FrameH = 234, Height = 210f, Lift = -20f },
         new Def { Building = "fabrica-de-racao", File = "fabrica-racao", Cols = 3, Frames = 8, FrameW = 256, FrameH = 256, Height = 210f, Lift = -22f },
         new Def { Building = "estatua-caramelo", File = "dog_statue", Height = 115f },
-        new Def { Building = "sorveteria-caramelo", File = "sorveteria", Height = 170f },
+        new Def { Building = "creche-caramelo", File = "creche-caramelo", Cols = 3, Frames = 8, FrameW = 431, FrameH = 428, Height = 190f },
         new Def { Building = "parque", File = "parquinho-pets", Height = 60f },
         new Def { Building = "templo-caramelo", File = "templo-caramelo", Height = 185f },
         new Def { Building = "banco-canino", File = "banco-canino", Height = 170f },
         new Def { Building = "pet-shop-caramelo", File = "petshop", Cols = 3, Frames = 9, FrameW = 256, FrameH = 234, Height = 200f },
+        new Def { Building = "sorveteria-caramelo", File = "sorveteria", Height = 170f },
         new Def { Building = "veterinaria-caramelo", File = "veterinaria-caramelo", Height = 190f },
-        new Def { Building = "loja-pudim-lunar", File = "loja-pudim-lunar", Height = 190f },
         new Def { Building = "base-lunar-caramelo", File = "base-lunar-caramelo", Height = 200f }, // wide: ~1710 px on screen, fits the Ahead margin
         // hidden for now: new Def { Building = "planta-lunar", File = "lunar-flower", Cols = 3, Frames = 9, FrameW = 246, FrameH = 256, Height = 180f },
         new Def { Building = "fabrica-de-pudim-lunar", File = "fabrica-pudim-lunar", Cols = 3, Frames = 9, FrameW = 256, FrameH = 234, Height = 210f, Lift = -22f },
+        new Def { Building = "loja-pudim-lunar", File = "loja-pudim-lunar", Height = 190f },
+        new Def { Building = "teletransporte-canino", File = "teletransporte-canino", Height = 190f },
     };
 
     // The delivery dog is not tied to a slot: once bought he runs along the road like Caramelo, at his own pace.
@@ -57,7 +58,7 @@ public class TownProps
     const float RunnerSpeed = 1000f;      // px/s at his average; Caramelo's top sprint is ~1050, so they trade places
     const float RunnerStride = 44f;       // px covered per animation frame
     const float RunnerSayCooldown = 15f;
-    const string RunnerLine = "E aí boss, só fazendo entrega";
+    const string RunnerLine = "E aí, boss!";
 
     class Runner
     {
@@ -79,7 +80,7 @@ public class TownProps
     // The delivery drone (building "drone-entregas"): not tied to a slot either. It cruises around the sky in screen space,
     // hopping between random spots (one of four models), then flies off to the right, is gone for a while and comes back as another model.
     const string DroneBuilding = "drone-entregas";
-    const string DroneLine = "Olá Boss, indo fazer entrega! :D";
+    const string DroneLine = "Entrega a caminho! :D";
     const float DroneSpeed = 170f;            // px/s cruising
     const float DroneMinAway = 25f, DroneMaxAway = 50f;
     const float DroneFps = 12f;
@@ -117,7 +118,7 @@ public class TownProps
 
     const float SizeScale = 3.7f;    // all prop heights are multiplied by this, so buildings tower over the dog as he runs past
     const float PxPerMeter = 100f;
-    const float SlotGap = 4f * PxPerMeter;           // empty road between the edges of two neighbouring slots, whatever their sizes
+    const float SlotGap = 9f * PxPerMeter;          // empty road between the edges of two neighbouring slots, whatever their sizes
     const float FactoryGap = 100f * PxPerMeter;       // same, between the last town slot and the first factory
     const float StartX = 9f * PxPerMeter;            // world x of the first slot's left edge
     const float MapMeters = 1000f;                   // the road is a loop this long; whatever the layout leaves over is open country
@@ -149,6 +150,7 @@ public class TownProps
         public double x, half;
         public readonly Prop[] byDef = new Prop[Defs.Length];
         public Prop sign, banner;   // banner: welcome board (pseudo slots past slotCount)
+        public Prop flower;         // street lamps: the lunar flower planted beside them
     }
 
     // Bonus trash cans: appear at random spots ahead of the dog, stay in the world and can be tapped for a reward.
@@ -169,6 +171,7 @@ public class TownProps
     class Boom
     {
         public double x;
+        public float y, size, delay;
         public RectTransform rt;
         public Image img;
         public float t;
@@ -178,11 +181,48 @@ public class TownProps
     const float BoomSize = 420f, BoomFps = 18f;
     readonly List<Boom> booms = new List<Boom>();
 
+    // The Caramelo Comet: every time it is bought a comet falls on the road ahead of the dog, bursts in three explosions,
+    // wrecks whatever stands in the blast and turns the sky and ground red, which then fades back to normal.
+    const string CometBuilding = "cometa-caramelo";
+    static readonly Def CometDef = new Def { File = "comet" };
+    const float CometWidth = 1100f, CometFall = 1.25f;
+    const float CometAngle = 50f, CometArt = 31f;            // fall direction below the horizontal, and the direction the art points
+    const float CometHeadX = 0.845f, CometHeadY = 0.27f;     // where the head sits in the sprite (pivot)
+    const float CometTarget = 0.62f;                         // where it lands, as a fraction of the panel width
+    const float BlastRadius = 700f;                          // px each side of the impact: buildings touching it are wrecked
+    const float HeatRise = 0.25f, HeatHold = 2.2f, HeatFade = 7f; // seconds: red comes up, stays, then fades out
+    const float RubbleSeconds = HeatRise + HeatHold + HeatFade;   // the wrecked stretch is rebuilt once the colours are back
+    const int MaxComets = 3;
+    int pendingComets;
+    float cometGap;
+    float rebuildPop;
+
+    class Comet
+    {
+        public RectTransform rt;    // the falling sprite; null once it has hit
+        public float flight;        // seconds in the air
+        public float since;         // seconds since the impact
+        public double x;            // world x of the impact
+        public Vector2 start, target;
+    }
+
+    readonly List<Comet> comets = new List<Comet>();
+    public float Heat { get; private set; }   // 0..1, how red the sky and ground are
+    public float Shake { get; private set; }  // 0..1, how hard the screen shakes (each explosion kicks it up, then it dies down)
+    public float DogDrop;                     // how far Caramelo is lowered from the usual ground line; the delivery dog runs a bit above him, in the same lane
+    const float RunnerLaneFrac = 0.75f;
+    public System.Action OnCometImpact;       // the comet just hit: the device vibrates
+    const float ShakeSeconds = 1.3f;
+
+    public string CometKey => CometBuilding;
+    public void LaunchComet() { if (pendingComets + comets.Count < MaxComets) pendingComets++; }
+
     static readonly Dictionary<string, Sprite[]> Cache = new Dictionary<string, Sprite[]>();
 
     readonly RectTransform layer;
     readonly int[] buildingOf = new int[Defs.Length];
     readonly int[] defSlot = new int[Defs.Length];
+    readonly int[] hostOf = new int[Defs.Length];   // building whose slot the def shares (-1 = its own)
     readonly bool[] slotOwned;
     readonly double[] slotX, slotHalf; // fixed world x of each slot centre within a lap, and half its width   // fixed world x of each slot within a lap
     readonly double lapPx;
@@ -200,8 +240,10 @@ public class TownProps
 
     // Street lamps (pseudo slots after the banners): one in every gap between two buildings of a district, and one
     // every LampEvery along the open road, never inside a district.
-    static readonly Def LampDef = new Def { File = "street-lamp-off", Height = 130f };       // by day
-    static readonly Def LampOnDef = new Def { File = "street-lamp-on", Height = 130f };      // lit copy drawn above the night shade
+    // The lamp is drawn in code (ProceduralArt.StreetLamp): a wooden post with a glass lantern. Its lit copy (just the
+    // glass, warm yellow) is drawn above the night shade. LampDef has no file, it only marks lamp slots.
+    static readonly Def LampDef = new Def { File = "street-lamp", Height = 130f };
+    const float LampW = ProceduralArt.LampW, LampH = ProceduralArt.LampH;
     public const float LightAlpha = 0.55f; // the light animation is kept soft
     const float GlowSize = 1100f, LampHeadFrac = 0.8f;
     RectTransform litLayer;
@@ -212,6 +254,11 @@ public class TownProps
     const string LampBuilding = "iluminacao-caramelo"; // the lamps only exist once this is bought
     int lampBuilding = -1;
     bool lampsOn, lampsInit;
+
+    // The lunar plant is not a slot of its own: once bought, a flower grows beside every street lamp.
+    static readonly Def FlowerDef = new Def { File = "lunar-flower", Cols = 3, Frames = 9, FrameW = 246, FrameH = 256, Height = 59.5f, Offset = 62f };
+    const string FlowerBuilding = "planta-lunar";
+    int flowerBuilding = -1;
 
     // groundY is the top of the ground strip, in the parent's space (distance from its 40% height line).
     public TownProps(Transform parent, float groundY)
@@ -232,6 +279,7 @@ public class TownProps
             buildingOf[i] = System.Array.FindIndex(GameDefs.Buildings, b => b.Key == key);
             if (buildingOf[i] < 0) Debug.LogError("TownProps: unknown building " + key);
             string slot = Defs[i].Slot ?? key;
+            hostOf[i] = Defs[i].Slot == null ? -1 : System.Array.FindIndex(GameDefs.Buildings, b => b.Key == slot);
             if (!slots.ContainsKey(slot)) slots[slot] = slots.Count;
             defSlot[i] = slots[slot];
         }
@@ -242,6 +290,7 @@ public class TownProps
         canBuilding = System.Array.FindIndex(GameDefs.Buildings, b => b.Key == CanBuildingKey);
 
         lampBuilding = System.Array.FindIndex(GameDefs.Buildings, b => b.Key == LampBuilding);
+        flowerBuilding = System.Array.FindIndex(GameDefs.Buildings, b => b.Key == FlowerBuilding);
 
         slotCount = slots.Count;
         slotOwned = new bool[slotCount];
@@ -279,8 +328,11 @@ public class TownProps
 
         lapPx = MapMeters * PxPerMeter;
         slotTotal = slotCount + 2;
-        var lf = Frames(LampDef);
-        double lampHalf = LampDef.Height * SizeScale * (lf != null ? lf[0].rect.width / lf[0].rect.height : 0.25f) * 0.5;
+        double lampHalf = LampW * 0.5;
+        // The slot's reach decides when it is built and destroyed, so it has to cover everything drawn for the lamp:
+        // the glow, and the lunar flower beside it (shifted sideways, so it sticks out past the pole).
+        double flowerReach = (FlowerDef.Offset + FlowerDef.Height * FlowerDef.FrameW / FlowerDef.FrameH * 0.5f) * SizeScale;
+        lampHalf = System.Math.Max(lampHalf, System.Math.Max(GlowSize * 0.5, flowerReach));
 
         // Between neighbouring buildings of the same district.
         for (int k = 1; k < order.Count; k++)
@@ -408,6 +460,7 @@ public class TownProps
 
     bool Has(int def, int[] owned)
     {
+        if (hostOf[def] >= 0 && owned[hostOf[def]] <= 0) return false; // goods need the building whose slot they sit in
         return buildingOf[def] >= 0 && owned[buildingOf[def]] > 0;
     }
 
@@ -423,6 +476,8 @@ public class TownProps
 
         nightTint = Color.Lerp(Color.white, NightTint, darkness);
         TickCans(dt, worldX, panelW, canBuilding >= 0 && owned[canBuilding] > 0);
+        TickComets(dt, worldX, panelW);
+        if (rebuildPop > 0f) rebuildPop -= dt;
 
         releaseTimer -= dt;
         if (releaseTimer <= 0f)
@@ -459,6 +514,23 @@ public class TownProps
                 DestroyInst(inst);
                 insts.RemoveAt(k);
                 continue;
+            }
+
+            if (inst.slot >= slotCount + 2)
+            {
+                bool wantFlower = flowerBuilding >= 0 && owned[flowerBuilding] > 0;
+                if (wantFlower && inst.flower == null)
+                {
+                    float fx = (float)(inst.x - worldX);
+                    inst.flower = Spawn(FlowerDef, fx + inst.half > -100f && fx - inst.half < panelW + 100f);
+                    if (inst.flower != null && litLayer != null) inst.flower.rt.SetParent(litLayer, false); // same layer as the lit lamp, so both draw in front of the buildings
+                    dirty |= inst.flower != null;
+                }
+                else if (!wantFlower && inst.flower != null)
+                {
+                    Object.Destroy(inst.flower.rt.gameObject);
+                    inst.flower = null;
+                }
             }
 
             if (inst.slot >= slotCount) continue; // welcome board: nothing to keep in line
@@ -505,7 +577,8 @@ public class TownProps
                 double x = lap * lapPx + slotX[sl];
                 if (sl >= slotCount + 2 && !lamps) continue;
                 if (x + slotHalf[sl] < from || x - slotHalf[sl] >= limit || HasInst(sl, x)) continue;
-                AddInst(sl, x, lampsJustBought && sl >= slotCount + 2, owned);
+                if (Wrecked(x, slotHalf[sl])) continue; // still rubble from a comet
+                AddInst(sl, x, (lampsJustBought && sl >= slotCount + 2) || rebuildPop > 0f, owned);
                 dirty = true;
             }
         }
@@ -522,6 +595,7 @@ public class TownProps
                     if (Defs[i].Building == ParkBuilding) SyncParkDogs(inst.byDef[i], dt);
                 }
             if (inst.sign != null) Place(inst.sign, baseX, dt);
+            if (inst.flower != null) Place(inst.flower, baseX, dt);
             if (inst.banner != null)
             {
                 Place(inst.banner, baseX, dt);
@@ -621,17 +695,18 @@ public class TownProps
         }
 
         float screenX = panelW * 0.5f + rel;
-        r.rt.anchoredPosition = new Vector2(screenX, 0f);
+        float laneY = -DogDrop * RunnerLaneFrac;
+        r.rt.anchoredPosition = new Vector2(screenX, laneY);
         r.rt.SetAsLastSibling();
-        UpdateRunnerLight(r, screenX, darkness);
+        UpdateRunnerLight(r, screenX, laneY, darkness);
 
         if (r.sayTimer > 0f)
         {
             r.sayTimer -= dt;
-            r.bubble.gameObject.SetActive(r.sayTimer > 0f);
             r.bubbleGroup.alpha = Mathf.Clamp01(r.sayTimer / 0.5f);
-            r.bubble.anchoredPosition = new Vector2(screenX, r.rt.sizeDelta.y + 10f);
-            r.bubble.SetAsLastSibling();
+            bool show = r.sayTimer > 0f && PlaceBubble(r.bubble, screenX, laneY + r.rt.sizeDelta.y + 10f, panelW);
+            r.bubble.gameObject.SetActive(show);
+            if (show) r.bubble.SetAsLastSibling();
         }
     }
 
@@ -658,15 +733,15 @@ public class TownProps
         if (r.glowRt != null) r.glowRt.gameObject.SetActive(on);
     }
 
-    void UpdateRunnerLight(Runner r, float screenX, float darkness)
+    void UpdateRunnerLight(Runner r, float screenX, float laneY, float darkness)
     {
         if (r.lightRt == null) return;
         float on = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.55f, darkness));
         var sheet = Sheet("light", 4, 12, 48, 48);
         if (sheet != null) r.lightImg.sprite = sheet[(int)(r.clock * 10f) % sheet.Length];
-        r.lightRt.anchoredPosition = new Vector2(screenX + 20f, 250f);
+        r.lightRt.anchoredPosition = new Vector2(screenX + 20f, 250f + laneY);
         r.lightImg.color = new Color(1f, 0.95f, 0.7f, LightAlpha * on);
-        r.glowRt.anchoredPosition = new Vector2(screenX, 110f);
+        r.glowRt.anchoredPosition = new Vector2(screenX, 110f + laneY);
         r.glowImg.color = new Color(1f, 0.82f, 0.45f, 0.22f * on);
     }
 
@@ -780,11 +855,10 @@ public class TownProps
         if (d.sayTimer > 0f)
         {
             d.sayTimer -= dt;
-            d.bubble.gameObject.SetActive(d.sayTimer > 0f);
             d.bubbleGroup.alpha = Mathf.Clamp01(d.sayTimer / 0.5f);
-            float half = d.bubble.sizeDelta.x * 0.5f;
-            d.bubble.anchoredPosition = new Vector2(Mathf.Clamp(p.x, half, Mathf.Max(half, panelW - half)), p.y + d.rt.sizeDelta.y * 0.5f + 10f);
-            d.bubble.SetAsLastSibling();
+            bool show = d.sayTimer > 0f && PlaceBubble(d.bubble, p.x, p.y + d.rt.sizeDelta.y * 0.5f + 10f, panelW);
+            d.bubble.gameObject.SetActive(show);
+            if (show) d.bubble.SetAsLastSibling();
         }
     }
 
@@ -841,6 +915,20 @@ public class TownProps
 
     const float BubblePadX = 56f;   // left/right padding between the delivery dog's dialogue text and the box edge
 
+    // Puts a bubble above targetX, kept inside the panel; the tail slides along the box to keep pointing at
+    // targetX. Returns false (bubble stays hidden) when the box is wider than the space available.
+    static bool PlaceBubble(RectTransform bubble, float targetX, float y, float panelW)
+    {
+        float half = bubble.sizeDelta.x * 0.5f;
+        if (half * 2f > panelW) return false;
+        float x = Mathf.Clamp(targetX, half, panelW - half);
+        bubble.anchoredPosition = new Vector2(x, y);
+        var tail = bubble.Find("Tail") as RectTransform;
+        if (tail != null)
+            tail.anchoredPosition = new Vector2(Mathf.Clamp(targetX - x, -half + 30f, half - 30f), tail.anchoredPosition.y);
+        return true;
+    }
+
     static void BuildBubble(Runner r)
     {
         r.bubble = MakeBubble(r.rt.parent, RunnerLine, out r.bubbleGroup);
@@ -891,24 +979,147 @@ public class TownProps
 
     void Explode(double x, float canH)
     {
+        SpawnBoom(x, canH * 0.5f - CanDrop, BoomSize, 0f);
+    }
+
+    void SpawnBoom(double x, float y, float size, float delay)
+    {
         var frames = Frames(BoomDef);
         if (frames == null) return;
 
         var go = new GameObject("explosion", typeof(RectTransform));
         var rt = go.GetComponent<RectTransform>();
-        rt.SetParent(layer, false);
+        rt.SetParent(litLayer != null ? litLayer : layer, false); // above the lit lamps, so a blast is never hidden behind one
         rt.anchorMin = rt.anchorMax = Vector2.zero;
         rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.sizeDelta = new Vector2(BoomSize, BoomSize);
+        rt.sizeDelta = new Vector2(size, size);
         var img = go.AddComponent<Image>();
         img.raycastTarget = false;
         img.sprite = frames[0];
+        img.enabled = delay <= 0f;
         rt.SetAsLastSibling();
-        booms.Add(new Boom { x = x, rt = rt, img = img, t = 0f });
-        boomY = canH * 0.5f - CanDrop;
+        booms.Add(new Boom { x = x, y = y, size = size, delay = delay, rt = rt, img = img, t = 0f });
     }
 
-    float boomY;
+    // True while a comet's rubble covers this stretch of road: nothing is built there until the colours are back.
+    bool Wrecked(double x, double half)
+    {
+        foreach (var c in comets)
+            if (c.rt == null && System.Math.Abs(x - c.x) < half + BlastRadius) return true;
+        return false;
+    }
+
+    void TickComets(float dt, double worldX, float panelW)
+    {
+        cometGap -= dt;
+        if (pendingComets > 0 && cometGap <= 0f)
+        {
+            var frames = Frames(CometDef);
+            if (frames != null)
+            {
+                pendingComets--;
+                cometGap = 0.6f;
+                comets.Add(NewComet(frames[0], panelW));
+            }
+            else pendingComets = 0;
+        }
+
+        float heat = 0f;
+        for (int i = comets.Count - 1; i >= 0; i--)
+        {
+            var c = comets[i];
+            if (c.rt != null)
+            {
+                c.flight += dt;
+                float u = Mathf.Clamp01(c.flight / CometFall);
+                float p = u * (0.4f + 0.6f * u); // falls faster as it goes
+                c.rt.anchoredPosition = Vector2.Lerp(c.start, c.target, p);
+                if (u < 1f) continue;
+
+                // Impact: three explosions and the blast.
+                c.x = worldX + c.target.x;
+                Object.Destroy(c.rt.gameObject);
+                c.rt = null;
+                SpawnBoom(c.x, 140f, 950f, 0f);
+                SpawnBoom(c.x - 190f, 70f, 720f, 0.22f);
+                SpawnBoom(c.x + 210f, 180f, 820f, 0.45f);
+                Blast(c.x);
+                Shake = 1f;
+                OnCometImpact?.Invoke();
+                continue;
+            }
+
+            float before = c.since;
+            c.since += dt;
+            if (before < 0.22f && c.since >= 0.22f) Shake = Mathf.Max(Shake, 0.75f); // the second and third explosions shake it again
+            if (before < 0.45f && c.since >= 0.45f) Shake = Mathf.Max(Shake, 0.85f);
+            if (c.since >= RubbleSeconds)
+            {
+                comets.RemoveAt(i);
+                rebuildPop = 1.2f; // what was wrecked pops back in
+                continue;
+            }
+
+            float h = c.since < HeatRise ? c.since / HeatRise
+                : c.since < HeatRise + HeatHold ? 1f
+                : Mathf.SmoothStep(1f, 0f, (c.since - HeatRise - HeatHold) / HeatFade);
+            heat = Mathf.Max(heat, h);
+        }
+
+        Heat = heat;
+        Shake = Mathf.Max(0f, Shake - dt / ShakeSeconds);
+    }
+
+    Comet NewComet(Sprite sprite, float panelW)
+    {
+        var go = new GameObject("comet", typeof(RectTransform));
+        var rt = go.GetComponent<RectTransform>();
+        rt.SetParent(litLayer != null ? litLayer : layer, false);
+        rt.anchorMin = rt.anchorMax = Vector2.zero;
+        rt.pivot = new Vector2(CometHeadX, CometHeadY);
+        float aspect = sprite.rect.width / sprite.rect.height;
+        rt.sizeDelta = new Vector2(CometWidth, CometWidth / aspect);
+        rt.localRotation = Quaternion.Euler(0f, 0f, -(CometAngle - CometArt)); // the art points ~31° down; the fall is steeper
+        var img = go.AddComponent<Image>();
+        img.raycastTarget = false;
+        img.sprite = sprite;
+        rt.SetAsLastSibling();
+
+        float a = CometAngle * Mathf.Deg2Rad;
+        var target = new Vector2(panelW * CometTarget, 40f);
+        var start = target - new Vector2(Mathf.Cos(a), -Mathf.Sin(a)) * 2000f;
+        return new Comet { rt = rt, start = start, target = target };
+    }
+
+    // Wrecks every stretch of town the blast touches (the rest of the world keeps its colours).
+    void Blast(double cx)
+    {
+        double lo = cx - BlastRadius, hi = cx + BlastRadius;
+        int bursts = 0;
+        for (int k = insts.Count - 1; k >= 0; k--)
+        {
+            var inst = insts[k];
+            if (inst.x + inst.half < lo || inst.x - inst.half > hi) continue;
+
+            bool building = false;
+            foreach (var p in inst.byDef) building |= p != null;
+            if (building && bursts < 5)
+            {
+                bursts++;
+                SpawnBoom(inst.x, 130f, Mathf.Clamp((float)inst.half * 1.4f, 320f, 640f), 0.1f + (float)(System.Math.Abs(inst.x - cx) / BlastRadius) * 0.5f);
+            }
+
+            DestroyInst(inst);
+            insts.RemoveAt(k);
+        }
+
+        for (int i = cans.Count - 1; i >= 0; i--)
+        {
+            if (cans[i].x < lo || cans[i].x > hi) continue;
+            Object.Destroy(cans[i].rt.gameObject);
+            cans.RemoveAt(i);
+        }
+    }
 
     void TickCans(float dt, double worldX, float panelW, bool unlocked)
     {
@@ -922,6 +1133,14 @@ public class TownProps
         for (int i = booms.Count - 1; i >= 0; i--)
         {
             var b = booms[i];
+            b.rt.anchoredPosition = new Vector2((float)(b.x - worldX), b.y);
+            if (b.delay > 0f)
+            {
+                b.delay -= dt;
+                if (b.delay > 0f) continue;
+                b.img.enabled = true;
+            }
+
             b.t += dt * BoomFps;
             int f = (int)b.t;
             var bf = Frames(BoomDef);
@@ -933,7 +1152,6 @@ public class TownProps
             }
 
             b.img.sprite = bf[f];
-            b.rt.anchoredPosition = new Vector2((float)(b.x - worldX), boomY);
         }
 
         for (int i = cans.Count - 1; i >= 0; i--)
@@ -969,7 +1187,7 @@ public class TownProps
 
         var go = new GameObject("bonus-trash-can", typeof(RectTransform));
         var rt = go.GetComponent<RectTransform>();
-        rt.SetParent(layer, false);
+        rt.SetParent(litLayer != null ? litLayer : layer, false); // same layer as the lit lamps, so the can is drawn in front of them
         rt.anchorMin = rt.anchorMax = Vector2.zero;
         rt.pivot = new Vector2(0.5f, 0f);
         var img = go.AddComponent<Image>();
@@ -983,6 +1201,9 @@ public class TownProps
         btn.navigation = new Navigation { mode = Navigation.Mode.None };
 
         var can = new Can { x = worldX + panelW + Random.Range(120f, 1800f), rt = rt, phase = Random.value * 6f };
+        // The position is only set at the start of the next tick, so place it now or it shows up at the screen's origin for a frame.
+        rt.anchoredPosition = new Vector2((float)(can.x - worldX), -CanDrop);
+        rt.localScale = Vector3.zero;
         btn.onClick.AddListener(() =>
         {
             cans.Remove(can);
@@ -1007,7 +1228,7 @@ public class TownProps
         var inst = new Inst { slot = slot, x = x, half = slotHalf[slot] };
         if (slot >= slotCount)
         {
-            inst.banner = slot < slotCount + 2 ? SpawnBanner(BannerText[slot - slotCount]) : MakeLampLight(Spawn(LampDef, popIn));
+            inst.banner = slot < slotCount + 2 ? SpawnBanner(BannerText[slot - slotCount]) : MakeLampLight(SpawnLamp(popIn));
             insts.Add(inst);
             return;
         }
@@ -1038,18 +1259,37 @@ public class TownProps
     Prop MakeLampLight(Prop p)
     {
         if (p == null || litLayer == null) return p;
-        var on = Frames(LampOnDef);
-        if (on == null) return p;
+
+        p.rt.SetParent(litLayer, false); // the unlit lamp shares the lit one's layer, so both (and the flower) draw in front of the buildings
 
         var g = NewLightImage(litLayer, "lamp-glow", GlowSprite());
         g.rectTransform.sizeDelta = new Vector2(GlowSize, GlowSize);
         g.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-        var l = NewLightImage(litLayer, "lamp-lit", on[0]);
+
+        // The lit copy: just the glass (a sprite of the same size), faded in over the unlit lamp.
+        var l = NewLightImage(litLayer, "lamp-lit", ProceduralArt.StreetLamp(true));
         l.rectTransform.sizeDelta = p.rt.sizeDelta;
         l.rectTransform.pivot = new Vector2(0.5f, 0f);
+
         p.lit = l.rectTransform; p.litImg = l;
         p.glow = g.rectTransform; p.glowImg = g;
         return p;
+    }
+
+    // Street lamp: one Image, using a sprite that ProceduralArt rasterizes once (a wooden post with a lantern).
+    Prop SpawnLamp(bool popIn)
+    {
+        var go = new GameObject("street-lamp", typeof(RectTransform));
+        var rt = go.GetComponent<RectTransform>();
+        rt.SetParent(layer, false);
+        rt.anchorMin = rt.anchorMax = Vector2.zero;
+        rt.pivot = new Vector2(0.5f, 0f);
+        rt.sizeDelta = new Vector2(LampW, LampH);
+        var img = go.AddComponent<Image>();
+        img.raycastTarget = false;
+        img.sprite = ProceduralArt.StreetLamp(false);
+
+        return new Prop { def = LampDef, rt = rt, img = img, frames = new Sprite[1], pop = popIn ? 0f : 1f };
     }
 
     static Image NewLightImage(RectTransform parent, string name, Sprite sprite)
@@ -1116,9 +1356,10 @@ public class TownProps
     {
         var used = new HashSet<string> { "trash-can", "explosion", "light" };
         if (runner != null) used.Add(RunnerDef.File);
+        if (pendingComets > 0 || comets.Exists(c => c.rt != null)) used.Add(CometDef.File);
         if (drone != null && drone.variant >= 0) used.Add(DroneVariants[drone.variant].File);
         foreach (var inst in insts)
-            if (inst.banner != null && inst.banner.def == LampDef) { used.Add(LampDef.File); used.Add(LampOnDef.File); }
+            if (inst.flower != null) used.Add(FlowerDef.File);
         foreach (var inst in insts)
             foreach (var p in inst.byDef)
                 if (p != null) used.Add(p.def.File);
@@ -1144,6 +1385,7 @@ public class TownProps
         foreach (var p in inst.byDef)
             if (p != null) Object.Destroy(p.rt.gameObject);
         if (inst.sign != null) Object.Destroy(inst.sign.rt.gameObject);
+        if (inst.flower != null) Object.Destroy(inst.flower.rt.gameObject);
         if (inst.banner != null)
         {
             Object.Destroy(inst.banner.rt.gameObject);

@@ -1,37 +1,43 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum Lang { Pt, En }
+public enum Lang { Pt, En, Es }
 
-// Localization. Portuguese is the source language of every string in the code; English comes from the
-// tables below. UI strings are looked up by their Portuguese text, game data (buildings, tiers,
-// blessings, basic upgrades) by id. A missing English entry falls back to the Portuguese text.
-public static class Loc
+// Localization. Portuguese is the source language of every string in the code; English and Spanish come from
+// the tables below (Spanish ones are in LocEs.cs). UI strings are looked up by their Portuguese text, game data
+// (buildings, tiers, blessings, basic upgrades) by id. A missing entry falls back to the Portuguese text.
+public static partial class Loc
 {
     const string PrefKey = "caramelo_lang";
 
     public static Lang Current { get; private set; } = Lang.En;
     public static bool IsEnglish => Current == Lang.En;
+    public static bool IsSpanish => Current == Lang.Es;
 
-    // Saved choice first; otherwise Portuguese browsers get Portuguese and everyone else English.
+    // Saved choice first; otherwise Portuguese and Spanish browsers get their language and everyone else English.
     public static void Init()
     {
         int saved = PlayerPrefs.GetInt(PrefKey, -1);
-        if (saved == 0) Current = Lang.Pt;
-        else if (saved == 1) Current = Lang.En;
-        else Current = Application.systemLanguage == SystemLanguage.Portuguese ? Lang.Pt : Lang.En;
+        if (saved >= 0 && saved <= (int)Lang.Es) Current = (Lang)saved;
+        else if (Application.systemLanguage == SystemLanguage.Portuguese) Current = Lang.Pt;
+        else if (Application.systemLanguage == SystemLanguage.Spanish) Current = Lang.Es;
+        else Current = Lang.En;
     }
 
     public static void Set(Lang lang)
     {
         Current = lang;
-        PlayerPrefs.SetInt(PrefKey, lang == Lang.Pt ? 0 : 1);
+        PlayerPrefs.SetInt(PrefKey, (int)lang);
     }
+
+    // The language the settings button switches to: Portuguese, English, Spanish, and around again.
+    public static Lang Next => (Lang)(((int)Current + 1) % 3);
 
     public static string T(string pt)
     {
-        if (!IsEnglish || string.IsNullOrEmpty(pt)) return pt;
-        return Ui.TryGetValue(pt, out var en) ? en : pt;
+        if (Current == Lang.Pt || string.IsNullOrEmpty(pt)) return pt;
+        var table = IsSpanish ? UiEs : Ui;
+        return table.TryGetValue(pt, out var tr) ? tr : pt;
     }
 
     public static string F(string ptFormat, params object[] args)
@@ -41,39 +47,28 @@ public static class Loc
 
     // ---------------------------------------------------------------- game data (by id)
 
-    public static string BuildingName(string key, string pt)
+    static string Pick(Dictionary<string, (string name, string desc)> en, Dictionary<string, (string name, string desc)> es, string key, bool name, string pt)
     {
-        return IsEnglish && Buildings.TryGetValue(key, out var v) ? v.name : pt;
+        if (Current == Lang.Pt) return pt;
+        return (IsSpanish ? es : en).TryGetValue(key, out var v) ? (name ? v.name : v.desc) : pt;
     }
 
-    public static string BuildingDesc(string key, string pt)
-    {
-        return IsEnglish && Buildings.TryGetValue(key, out var v) ? v.desc : pt;
-    }
+    public static string BuildingName(string key, string pt) { return Pick(Buildings, BuildingsEs, key, true, pt); }
 
-    public static string TierName(string building, int tier, string pt)
-    {
-        return IsEnglish && Tiers.TryGetValue(building + ":" + tier, out var v) ? v.name : pt;
-    }
+    public static string BuildingDesc(string key, string pt) { return Pick(Buildings, BuildingsEs, key, false, pt); }
 
-    public static string TierDesc(string building, int tier, string pt)
-    {
-        return IsEnglish && Tiers.TryGetValue(building + ":" + tier, out var v) ? v.desc : pt;
-    }
+    public static string TierName(string building, int tier, string pt) { return Pick(Tiers, TiersEs, building + ":" + tier, true, pt); }
 
-    public static string BlessingName(string id, string pt)
-    {
-        return IsEnglish && Blessings.TryGetValue(id, out var v) ? v.name : pt;
-    }
+    public static string TierDesc(string building, int tier, string pt) { return Pick(Tiers, TiersEs, building + ":" + tier, false, pt); }
 
-    public static string BlessingDesc(string id, string pt)
-    {
-        return IsEnglish && Blessings.TryGetValue(id, out var v) ? v.desc : pt;
-    }
+    public static string BlessingName(string id, string pt) { return Pick(Blessings, BlessingsEs, id, true, pt); }
+
+    public static string BlessingDesc(string id, string pt) { return Pick(Blessings, BlessingsEs, id, false, pt); }
 
     public static string UpgradeName(string id, string pt)
     {
-        return IsEnglish && BasicUpgrades.TryGetValue(id, out var v) ? v : pt;
+        if (Current == Lang.Pt) return pt;
+        return (IsSpanish ? BasicUpgradesEs : BasicUpgrades).TryGetValue(id, out var v) ? v : pt;
     }
 
     // ---------------------------------------------------------------- tables
@@ -93,14 +88,19 @@ public static class Loc
         { "Nenhuma melhoria por enquanto.\nContinue juntando petiscos!", "No upgrades yet.\nKeep collecting treats!" },
         { "Configurações", "Settings" },
         { "Fechar", "Close" },
-        { "Som: Ligado", "Sound: On" },
-        { "Som: Mudo", "Sound: Off" },
+        { "Música: Ligada", "Music: On" },
+        { "Música: Desligada", "Music: Off" },
+        { "Vibração: Ligada", "Vibration: On" },
+        { "Vibração: Desligada", "Vibration: Off" },
+        { "Efeitos sonoros: Ligados", "Sound effects: On" },
+        { "Efeitos sonoros: Desligados", "Sound effects: Off" },
         { "Idioma: Português", "Language: English" },
         { "Tela: sempre ligada", "Screen: always on" },
         { "Tela: apaga em {0} min", "Screen: sleeps after {0} min" },
-        { "Reiniciar jogo", "Restart game" },
-        { "Confirmar reinício!", "Confirm restart!" },
-        { "Isso apaga todo o progresso! Clique em \"Confirmar reinício\" para continuar.", "This erases all your progress! Tap \"Confirm restart\" to continue." },
+        { "Reiniciar progresso", "Reset progress" },
+        { "Reiniciar", "Reset" },
+        { "Cancelar", "Cancel" },
+        { "Isso apaga todo o seu progresso e não pode ser desfeito. Tem certeza?", "This erases all your progress and cannot be undone. Are you sure?" },
         { "Jogo reiniciado. Boa sorte, Caramelo!", "Game restarted. Good luck, Caramelo!" },
         { "Cliques: {0}   |   Total: {1}", "Clicks: {0}   |   Total: {1}" },
         { "Pata Furiosa! Cliques x{0} ({1}s)", "Furious Paw! Clicks x{0} ({1}s)" },
@@ -109,8 +109,8 @@ public static class Loc
         { "Bem-vindo à\nCidade Caramelo", "Welcome to\nCaramelo City" },
         { "Bem-vindo à\nÁrea Industrial Caramelo", "Welcome to\nCaramelo Industrial Area" },
         { "Achado na lixeira! +{0} petiscos!", "Trash can find! +{0} treats!" },
-        { "E aí boss, só fazendo entrega", "Hey boss, just making deliveries" },
-        { "Olá Boss, indo fazer entrega! :D", "Hello Boss, off to make a delivery! :D" },
+        { "E aí, boss!", "Hey, boss!" },
+        { "Entrega a caminho! :D", "Delivery on the way! :D" },
         { "Sorte! +{0} petiscos!", "Lucky! +{0} treats!" },
         { "Filhotes na creche! +{0} petiscos!", "Puppies at the daycare! +{0} treats!" },
         { "{0} filhotes ficaram brincando no parquinho!", "{0} puppies stayed to play in the playground!" },
@@ -130,7 +130,7 @@ public static class Loc
         { "{0} osso", "{0} bone" },
         { "{0} ossos", "{0} bones" },
         { "Junte mais petiscos para desbloquear.", "Collect more treats to unlock." },
-        { "Compre O Início para montar a barraca.", "Buy The Beginning to set up the stall." },
+        { "Requer: {0}", "Requires: {0}" },
         { "+{0}/s cada", "+{0}/s each" },
         { "{0} petiscos", "{0} treats" },
         { "Ainda falta produzir mais petiscos para ganhar um Osso Celestial.", "You still need to produce more treats to earn a Celestial Bone." },
@@ -138,14 +138,23 @@ public static class Loc
         { "O Caramelo renasceu! +{0} Osso Celestial", "Caramelo was reborn! +{0} Celestial Bone" },
         { "O Caramelo renasceu! +{0} Ossos Celestiais", "Caramelo was reborn! +{0} Celestial Bones" },
         { "Produção de {0} x2", "{0} production x2" },
-        { "{0} produz o dobro.", "{0} produces double." },
-        { "Cada clique rende o dobro.", "Every click is worth double." },
-        { "Cada clique rende +1% dos petiscos por segundo.", "Each click earns +1% of your treats per second." },
-        { "Toda a produção aumenta em 25%.", "All production increases by 25%." },
+        { "Melhore a produção em 100%", "Improve production by 100%" },
         { "Turbinado", "Turbo" },
         { "Deluxe", "Deluxe" },
         { "Supremo", "Supreme" },
         { "Lendário", "Legendary" },
+        { "Mítico", "Mythic" },
+        { "Cósmico", "Cosmic" },
+        { "Eterno", "Eternal" },
+        { "Divino", "Divine" },
+        { "Universal", "Universal" },
+        { "Infinito", "Infinite" },
+        { "Definitivo", "Ultimate" },
+        { "Cada clique rende o dobro.", "Every click is worth double." },
+        { "Cada clique rende +1% dos petiscos por segundo.", "Each click earns +1% of your treats per second." },
+        { "Toda a produção aumenta em 25%.", "All production increases by 25%." },
+        { "Sacola de moedas! +{0} petiscos!", "Money bag! +{0} treats!" },
+        { "Sem recompensa desta vez. Assista ao anúncio até o fim!", "No reward this time. Watch the ad to the end!" },
     };
 
     static readonly Dictionary<string, string> BasicUpgrades = new Dictionary<string, string>
@@ -178,16 +187,15 @@ public static class Loc
         { "cachorro-entregador", ("Delivery Caramelo", "Delivery dogs hired by Caramelo Corps.") },
         { "racao-caramelo", ("Caramelo Kibble", "Mysterious homemade kibble made by Caramelo.") },
         { "creche-caramelo", ("Caramelo Daycare", "Puppies playing, napping and bringing in treats for the whole neighborhood.") },
+        { "parque", ("Pets Playground", "A whole pack digging for treasure.") },
         { "drone-entregas", ("Delivery Drone", "Delivers the treats and kibble made by Caramelo.") },
         { "padaria", ("Pet Bakery", "Biscuits and treats baked fresh!") },
         { "faro-minerador", ("Treat Mine", "A mine of super rare dog treats was found! Caramelo Corp will take care of it and “preserve” it with all the love in the world. Closed to visitors.") },
-        { "fabrica-racao", ("Small Kibble Factory", "Industrial treat production.") },
         { "iluminacao-caramelo", ("Caramelo Lighting", "Caramelo invests in city lighting to keep his delivery dogs and drones safe at night.") },
         { "fabrica-de-petiscos", ("Treat Factory", "Caramelo's investments keep going strong and the first treat factory was built.") },
         { "fabrica-de-racao", ("Kibble Factory", "Caramelo Kibble was a hit, so the first kibble factory opened.") },
         { "estatua-caramelo", ("Caramelo Statue", "Everybody worships Caramelo.") },
         { "sorveteria-caramelo", ("Caramelo Ice Cream Shop", "Treat ice cream with bone sprinkles. A line of wagging tails at the door.") },
-        { "parque", ("Pets Playground", "A whole pack digging for treasure.") },
         { "templo-caramelo", ("Caramelo Temple", "Worshippers leave offerings all day long.") },
         { "banco-canino", ("Canine Bank", "Earns interest in bones and in coins.") },
         { "pet-shop-caramelo", ("Caramelo Pet Shop", "Kibble, toys and a bath. Every stray in the neighborhood stops by.") },
@@ -198,6 +206,10 @@ public static class Loc
         { "fabrica-de-pudim-lunar", ("Moon Pudding Factory", "The dogs liked Caramelo's nutritious pudding so much that he built his own factory on the Moon.") },
         { "loja-pudim-lunar", ("Moon Pudding Shop", "Display case, a line out the door and a pudding with a moon on top. Caramelo's franchise reached the Moon.") },
         { "cometa-caramelo", ("Caramelo Comet", "Grazes past and leaves a shower of bones and coins.") },
+        { "teletransporte-canino", ("Canine Teleporter", "The dog steps into a portal and comes out on the other side of the world, treat already in his mouth.") },
+        { "galaxia-caramelo", ("Caramelo Galaxy", "Billions of stars, all shaped like bones.") },
+        { "buraco-negro-petiscos", ("Treat Black Hole", "Swallows everything that comes close, especially treats. Gives back double, in a way nobody understands.") },
+        { "dimensao-caramelo", ("Caramelo Dimension", "A whole universe where everything is caramelo, even the laws of physics.") },
         { "sol-caramelo", ("Caramelo Sun", "For unknown reasons, the Sun took the shape of a caramelo dog. Every dog touched by its light reports having energy to spare.") },
     };
 

@@ -6,11 +6,20 @@ public static class NumberFormat
     static readonly string[] Suffixes =
     {
         "", " mil", " mi", " bi", " tri", " quad", " quint", " sext", " sept", " oct", " non", " dec",
+        " undec", " duodec", " tredec", " quatdec", " quindec", " sexdec", " sepdec", " octdec", " novdec", " vig",
+    };
+
+    // Spanish uses the long scale: 1e6 is "millón", 1e9 is "mil millones", 1e12 is "billón".
+    static readonly string[] SuffixesEs =
+    {
+        "", " mil", " M", " mil M", " B", " mil B", " T", " mil T", " Cu", " mil Cu", " Qn", " mil Qn",
+        " Sx", " mil Sx", " Sp", " mil Sp", " Oc", " mil Oc", " No", " mil No", " Dc", " mil Dc",
     };
 
     static readonly string[] SuffixesEn =
     {
         "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc",
+        "Ud", "Dd", "Td", "Qad", "Qid", "Sxd", "Spd", "Ocd", "Nod", "Vg",
     };
 
     // Two decimals below 1000 (fragments of a bone), the usual abbreviation above.
@@ -22,7 +31,7 @@ public static class NumberFormat
         return Loc.IsEnglish ? n : n.Replace('.', ',');
     }
 
-    // Formats using the pt-BR convention (dot for thousands, comma for decimals), or the English one.
+    // Formats using the pt-BR convention (dot for thousands, comma for decimals, shared with Spanish), or the English one.
     // WebGL builds ship with limited culture data, so this is done by hand.
     public static string Format(double v, bool decimals = false)
     {
@@ -33,6 +42,8 @@ public static class NumberFormat
 
         if (v < 1000)
         {
+            if (decimals && v > 0 && v < 1)
+                return (Math.Floor(v * 100) / 100).ToString("0.00", CultureInfo.InvariantCulture).Replace('.', dec);
             if (decimals && v < 100)
                 return (Math.Floor(v * 10) / 10).ToString("0.0", CultureInfo.InvariantCulture).Replace('.', dec);
             return Math.Floor(v).ToString("0", CultureInfo.InvariantCulture);
@@ -52,7 +63,7 @@ public static class NumberFormat
             idx++;
         }
 
-        var suffixes = en ? SuffixesEn : Suffixes;
+        var suffixes = en ? SuffixesEn : Loc.IsSpanish ? SuffixesEs : Suffixes;
         if (idx >= suffixes.Length)
             return v.ToString("0.00e+0", CultureInfo.InvariantCulture);
 

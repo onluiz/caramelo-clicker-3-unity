@@ -4,8 +4,8 @@ using UnityEngine;
 // All sprites are drawn at startup from signed distance functions, so the game ships with no image files.
 public static class ProceduralArt
 {
-    static Sprite goldenBone, blob, rounded, gradient, gear;
-    static readonly Sprite[] icons = new Sprite[11];
+    static Sprite goldenBone, blob, rounded, gradient, gear, musicOn, musicOff;
+    static readonly Sprite[] icons = new Sprite[12];
 
     public static Color Hex(string html)
     {
@@ -159,6 +159,27 @@ public static class ProceduralArt
         return gear = P.ToSprite();
     }
 
+    // Beamed pair of notes, with a red slash across it when the sound is off.
+    public static Sprite MusicNote(bool muted)
+    {
+        if (muted ? musicOff != null : musicOn != null) return muted ? musicOff : musicOn;
+        var P = new Painter(96);
+        P.Shape(p =>
+        {
+            float d = Sdf.Ellipse(p, new Vector2(-0.5f, -0.5f), 0.27f, 0.2f);
+            d = Mathf.Min(d, Sdf.Ellipse(p, new Vector2(0.38f, -0.36f), 0.27f, 0.2f));
+            d = Mathf.Min(d, Sdf.Capsule(p, new Vector2(-0.3f, -0.45f), new Vector2(-0.3f, 0.6f), 0.07f));
+            d = Mathf.Min(d, Sdf.Capsule(p, new Vector2(0.58f, -0.31f), new Vector2(0.58f, 0.74f), 0.07f));
+            d = Mathf.Min(d, Sdf.Capsule(p, new Vector2(-0.3f, 0.62f), new Vector2(0.58f, 0.76f), 0.12f));
+            return d;
+        }, muted ? Hex("#9A8F80") : Hex("#EDE3D3"), Hex("#2B1A10"), 0.06f);
+        if (muted)
+            P.Shape(p => Sdf.Capsule(p, new Vector2(-0.8f, 0.8f), new Vector2(0.8f, -0.8f), 0.09f), Hex("#E24B3B"), Hex("#2B1A10"), 0.05f);
+        var sprite = P.ToSprite();
+        if (muted) musicOff = sprite; else musicOn = sprite;
+        return sprite;
+    }
+
     public static Sprite Blob()
     {
         if (blob != null) return blob;
@@ -173,6 +194,53 @@ public static class ProceduralArt
         var P = new Painter(64);
         P.Fill(p => Sdf.Box(p, Vector2.zero, new Vector2(0.97f, 0.97f), 0.5f), Color.white);
         return rounded = P.ToSprite(100f, new Vector4(20, 20, 20, 20));
+    }
+
+    // Street lamp, rasterized once at 1 px per UI px: a wooden post with a lantern. The lit sprite holds only the glass,
+    // to be faded in over the unlit one. Both share the same size, so they line up exactly.
+    public const int LampW = 128, LampH = 481;
+    static Sprite lampOff, lampOn;
+
+    public static Sprite StreetLamp(bool lit)
+    {
+        if (lampOff == null) BuildStreetLamp();
+        return lit ? lampOn : lampOff;
+    }
+
+    static void BuildStreetLamp()
+    {
+        float unit = LampH * 0.5f;
+        // A rounded box given like a uGUI piece: horizontally centered, bottom edge at y (px from the bottom).
+        Func<Vector2, float> Box(float w, float h, float y)
+        {
+            float r = Mathf.Min(16f, Mathf.Min(w, h) * 0.4f);
+            var c = new Vector2(0f, (y + h * 0.5f - LampH * 0.5f) / unit);
+            var half = new Vector2(w * 0.5f / unit, h * 0.5f / unit);
+            return p => Sdf.Box(p, c, half, r / unit);
+        }
+
+        var wood = new Color(0.45f, 0.27f, 0.12f);
+        var dark = new Color(0.30f, 0.17f, 0.08f);
+        var cream = new Color(0.97f, 0.93f, 0.82f);
+        const float gw = 50f, gh = 76f, gy = 350f;
+
+        var off = new Painter(LampW, LampH);
+        off.Fill(Box(84f, 26f, 0f), dark);
+        off.Fill(Box(50f, 56f, 14f), wood);
+        off.Fill(Box(22f, 300f, 50f), wood);
+        off.Fill(Box(36f, 16f, 120f), dark);
+        off.Fill(Box(80f, 18f, 338f), dark);
+        off.Fill(Box(gw + 22f, gh + 14f, gy - 7f), wood);
+        off.Fill(Box(gw, gh, gy), cream);
+        off.Fill(Box(96f, 18f, 428f), dark);
+        off.Fill(Box(60f, 20f, 442f), wood);
+        off.Fill(Box(18f, 18f, 458f), dark);
+        lampOff = off.ToSprite();
+
+        var on = new Painter(LampW, LampH);
+        on.Fill(Box(gw, gh, gy), new Color(1f, 0.78f, 0.30f));
+        on.Fill(Box(gw * 0.55f, gh * 0.7f, gy + gh * 0.15f), new Color(1f, 0.96f, 0.72f));
+        lampOn = on.ToSprite();
     }
 
     public static Sprite Gradient(Color top, Color bottom)
@@ -253,6 +321,17 @@ public static class ProceduralArt
                 P.Fill(p => Sdf.Circle(p, Vector2.zero, 0.6f), Hex("#8E63F0"));
                 P.Fill(p => Sdf.Circle(p, Vector2.zero, 0.4f), Hex("#C7A8FF"));
                 P.Fill(p => Sdf.Circle(p, Vector2.zero, 0.2f), Hex("#F4ECFF"));
+                break;
+            case 10: // black hole
+                P.Shape(p => Sdf.Circle(p, Vector2.zero, 0.85f), Hex("#2B1B4D"), line, w);
+                P.Fill(p => Sdf.Ring(p, Vector2.zero, 0.58f, 0.08f), Hex("#FF9F43"));
+                P.Fill(p => Sdf.Circle(p, Vector2.zero, 0.4f), Hex("#0B0714"));
+                break;
+            case 11: // dimension
+                P.Shape(p => Sdf.Circle(p, Vector2.zero, 0.85f), Hex("#1F8A70"), line, w);
+                P.Fill(p => Sdf.Ring(p, Vector2.zero, 0.6f, 0.07f), Hex("#7EE8C8"));
+                P.Fill(p => Sdf.Ring(p, Vector2.zero, 0.38f, 0.07f), Hex("#C9FFF0"));
+                P.Fill(p => Sdf.Circle(p, Vector2.zero, 0.14f), Hex("#FFFFFF"));
                 break;
             default: // paw
                 var brown = Hex("#8A4B1F");
