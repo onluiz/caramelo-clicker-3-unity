@@ -13,7 +13,7 @@ public static partial class ProceduralArt
 
     public static bool IsProp(string file)
     {
-        return file == "dog-stall" || file == "stall-bad-full" || file == "stall-good-full";
+        return file == "dog-stall" || file == "stall-bad-full" || file == "stall-good-full" || file == "padaria";
     }
 
     // Returns the sprite (pivot at the bottom centre) of a prop drawn in code, or null for the PNG props. Domain reload is
@@ -32,6 +32,9 @@ public static partial class ProceduralArt
             case "stall-good-full":
                 if (stallRepaired == null) stallRepaired = BuildStall(2);
                 return stallRepaired;
+            case "padaria":
+                if (bakery == null) bakery = BuildBakery();
+                return bakery;
             default: return null;
         }
     }
