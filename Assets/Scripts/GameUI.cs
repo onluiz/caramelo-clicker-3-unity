@@ -219,8 +219,8 @@ public class GameUI
         ApplyLanguage();
 
         goldenTimer = Random.Range(25f, 45f) * (float)s.GoldenInterval;
+        GameAnalytics.Begin(); // before RewardedAds, so Firebase is up when UMP hands it the consent choices
         RewardedAds.Begin();
-        GameAnalytics.Begin();
         RefreshAll();
         if (!string.IsNullOrEmpty(s.OfflineMessage)) ShowToast(s.OfflineMessage, 8f);
         if (pendingToast != null)

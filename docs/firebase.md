@@ -6,7 +6,7 @@ O código já registra os eventos do jogo (`Assets/Scripts/GameAnalytics.cs`), m
 
 - `GameAnalytics` só chama o Firebase quando o símbolo `FIREBASE_ANALYTICS` está definido para Android.
 - `Assets/Editor/FirebaseSetup.cs` liga esse símbolo sozinho (Player Settings > Android > Scripting Define Symbols) quando encontra `Firebase.Analytics.dll` no projeto, e desliga se ele sumir. Também tira os plugins do Firebase importados em `Assets/` do build WebGL.
-- Na inicialização (`GameUI`, logo depois de `RewardedAds.Begin()`), `GameAnalytics.Begin()` chama `FirebaseApp.CheckAndFixDependenciesAsync()`. Eventos que acontecem antes da resposta esperam numa fila pequena; se o Firebase falhar, o analytics fica desligado e o jogo segue.
+- Na inicialização (`GameUI`, logo antes de `RewardedAds.Begin()`, para o Firebase já existir quando o UMP repassar o consentimento), `GameAnalytics.Begin()` chama `FirebaseApp.CheckAndFixDependenciesAsync()`. Eventos que acontecem antes da resposta esperam numa fila pequena; se o Firebase falhar, o analytics fica desligado e o jogo segue.
 
 ## Eventos
 
@@ -26,12 +26,12 @@ Para ver D1/D7: Firebase > Analytics > Retenção usa o `first_open` automático
 1. **SDK:** baixe o Firebase Unity SDK em https://firebase.google.com/download/unity, descompacte e importe `FirebaseAnalytics.unitypackage` (Assets > Import Package > Custom Package). Na janela de importação, **desmarque a pasta `ExternalDependencyManager`**: o projeto já tem o EDM pelo Package Manager (`com.unity.external-dependency-manager`), o mesmo que o AdMob usa.
 2. **google-services.json:** no console do Firebase, abra o projeto que o jogo antigo usava (ou crie um), confira que existe um app Android com o pacote `com.cachorrocaramelo.clicker` e baixe o `google-services.json` dele. Coloque em `Assets/google-services.json`. O Firebase gera a partir dele `Assets/Plugins/Android/FirebaseApp.androidlib`; os dois podem ir para o repositório (as chaves do arquivo vão dentro do app publicado de qualquer forma).
 3. **Dependências Android:** Assets > External Dependency Manager > Android Resolver > Force Resolve. Isso acrescenta o `firebase-analytics` ao `Assets/Plugins/Android/mainTemplate.gradle`.
-4. Confira em Player Settings > Android > Scripting Define Symbols que apareceu `FIREBASE_ANALYTICS`, e que `unity recompile` não mostra erros.
+4. Confira em Player Settings > Android > Scripting Define Symbols que apareceu `FIREBASE_ANALYTICS`. Com o build target em **Android**, rode `unity recompile` e confira que não há erros: com o target em WebGL o código do Firebase nem é compilado, então um recompile em WebGL não testa nada dele.
 5. **Testar no celular:** gere o APK de debug (veja `CLAUDE.md`), instale e rode `adb shell setprop debug.firebase.analytics.app com.cachorrocaramelo.clicker`. Os eventos aparecem em Firebase > Analytics > DebugView em segundos (sem isso, demoram horas para aparecer nos relatórios). Para desligar: `adb shell setprop debug.firebase.analytics.app .none.`.
 6. **WebGL:** volte o build target para WebGL e gere o build, para conferir que continua compilando e rodando sem Firebase.
 
 ## Antes de publicar
 
 - Play Console > Conteúdo do app > **Segurança dos dados**: declarar coleta de "Interações com o app" e identificadores do dispositivo para analytics.
-- Consentimento: o jogo já mostra o formulário do UMP (AdMob) para quem está na Europa. Antes de lançar para esses países, confirme que esse consentimento chega ao Firebase Analytics (consent mode), o que ainda não foi verificado.
+- Consentimento: o jogo já mostra o formulário do UMP (AdMob) para quem está na Europa. O UMP só repassa a escolha ao Firebase Analytics (consent mode) se o consent mode estiver ligado no AdMob (Privacidade e mensagens > GDPR) e o Firebase for iniciado antes do UMP, que é a ordem em `GameUI`. Antes de lançar para esses países, confira isso, o que ainda não foi testado.
 - Export para o BigQuery: Firebase > Configurações do projeto > Integrações > BigQuery, se quiser consultar os eventos crus.

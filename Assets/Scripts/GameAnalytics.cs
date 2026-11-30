@@ -34,7 +34,9 @@ public static class GameAnalytics
                 {
                     failed = true;
                     pending.Clear();
-                    Debug.LogWarning("Analytics disabled: " + (task.IsFaulted ? task.Exception?.Message : task.Result.ToString()));
+                    // Result throws on a faulted or cancelled task, so only read it when the task completed.
+                    Debug.LogWarning("Analytics disabled: " + (task.IsFaulted ? task.Exception?.Message
+                        : task.IsCanceled ? "cancelled" : task.Result.ToString()));
                     return;
                 }
                 FirebaseAnalytics.SetAnalyticsCollectionEnabled(true);
