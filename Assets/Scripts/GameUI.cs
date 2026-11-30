@@ -167,7 +167,11 @@ public class GameUI
     CanvasGroup toastGroup;
     Image musicIcon;
     float uiK = 1f; // overlay scale: compact on big landscape screens, like the HUD
-    TextMeshProUGUI buyLabelText, settingsTitleText, closeText, langText, privacyText;
+    TextMeshProUGUI buyLabelText, settingsTitleText, closeText, langText, privacyText, privacyOptionsText;
+    RectTransform settingsBox, privacyOptionsRt;
+    readonly List<RectTransform> belowPrivacyOptions = new List<RectTransform>();
+    bool privacyOptionsShown;
+    const float PrivacyOptionsStep = 108f; // the button's height plus the gap between settings buttons
     const string PrivacyUrl = "https://cachorrocaramelogame.com/clicker/privacidade/";
     TextMeshProUGUI ossosText, fragmentsText, cpsShadow;
     readonly List<RowView> blessingRows = new List<RowView>();
@@ -644,6 +648,16 @@ public class GameUI
         privacyBtn.onClick.AddListener(() => Application.OpenURL(PrivacyUrl));
         privacyText.text = Loc.T("Política de privacidade");
 
+        // Ad consent choices (Android, only where UMP requires it, e.g. EEA/UK). Hidden until LayoutPrivacyOptions
+        // shows it; everything after it in the list moves down to make room then.
+        var optionsBtn = NewButton(box, "PrivacyOptionsButton", "", 38, ProceduralArt.Hex("#8A5A2B"), Color.white, out _, out privacyOptionsText);
+        privacyOptionsRt = (RectTransform)optionsBtn.transform;
+        Place(privacyOptionsRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -666f), new Vector2(640f, 96f));
+        optionsBtn.onClick.AddListener(RewardedAds.ShowPrivacyOptions);
+        privacyOptionsText.text = Loc.T("Opções de privacidade");
+        optionsBtn.gameObject.SetActive(false);
+        int firstBelowOptions = box.childCount;
+
         var resetBtn = NewButton(box, "ResetButton", "", 38, ProceduralArt.Hex("#8A5A2B"), Color.white, out resetBg, out resetText);
         Place((RectTransform)resetBtn.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -666f), new Vector2(640f, 96f));
         resetBtn.onClick.AddListener(OnResetClicked);
@@ -710,6 +724,9 @@ public class GameUI
             });
         }
 
+        settingsBox = box;
+        for (int i = firstBelowOptions; i < box.childCount; i++) belowPrivacyOptions.Add((RectTransform)box.GetChild(i));
+
         var closeBtn = NewButton(panel.transform, "CloseButton", "Fechar", 38, TabOn, Ink, out _, out closeText);
         Place((RectTransform)closeBtn.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 48f), new Vector2(640f, 96f));
         closeBtn.onClick.AddListener(() => SetSettingsOpen(false));
@@ -768,6 +785,7 @@ public class GameUI
         confirmOkText.text = Loc.T("Reiniciar");
         langText.text = Loc.T("Idioma: Português");
         privacyText.text = Loc.T("Política de privacidade");
+        privacyOptionsText.text = Loc.T("Opções de privacidade");
         awakeText.text = awake.Label();
         RefreshSitLabel();
 
@@ -819,9 +837,27 @@ public class GameUI
         confirmPanel.localScale = new Vector3(k, k, 1f);
     }
 
+    // Shows or hides the privacy options button, pushing the buttons below it down (or back up) and growing the panel.
+    // Checked each time the settings open, because UMP only knows whether it is required after its startup request.
+    void LayoutPrivacyOptions()
+    {
+        bool show = RewardedAds.PrivacyOptionsRequired;
+        if (show == privacyOptionsShown) return;
+        privacyOptionsShown = show;
+        float d = show ? PrivacyOptionsStep : -PrivacyOptionsStep;
+        privacyOptionsRt.gameObject.SetActive(show);
+        foreach (var rt in belowPrivacyOptions) rt.anchoredPosition -= new Vector2(0f, d);
+        settingsBox.sizeDelta += new Vector2(0f, d);
+        settingsFullH += d;
+    }
+
     void SetSettingsOpen(bool open)
     {
-        if (open) FitSettingsPanel();
+        if (open)
+        {
+            LayoutPrivacyOptions();
+            FitSettingsPanel();
+        }
         if (!open) confirmRoot.gameObject.SetActive(false);
         RefreshButtons();
         settingsRoot.gameObject.SetActive(open);
