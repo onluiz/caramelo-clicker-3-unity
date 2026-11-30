@@ -220,6 +220,7 @@ public class GameUI
 
         goldenTimer = Random.Range(25f, 45f) * (float)s.GoldenInterval;
         RewardedAds.Begin();
+        GameAnalytics.Begin();
         RefreshAll();
         if (!string.IsNullOrEmpty(s.OfflineMessage)) ShowToast(s.OfflineMessage, 8f);
         if (pendingToast != null)
@@ -1037,6 +1038,7 @@ public class GameUI
         ascendConfirmTimer = 0f;
         double gained = s.Ascend();
         s.Save();
+        GameAnalytics.Prestige(gained, s.Ascensions);
         HideGolden();
         sfx.PlayGolden();
         ShowToast(Loc.F(gained == 1 ? "O Caramelo renasceu! +{0} Osso Celestial" : "O Caramelo renasceu! +{0} Ossos Celestiais", NumberFormat.Format(gained)), 6f);
@@ -1215,6 +1217,7 @@ public class GameUI
         if (s.TryBuy(index, n))
         {
             sfx.PlayBuy();
+            GameAnalytics.BuildingPurchased(GameDefs.Buildings[index].Key, n, s.Owned[index]);
             if (GameDefs.Buildings[index].Key == town.CometKey) town.LaunchComet(); // every purchase calls down a comet
         }
         else sfx.PlayError();
@@ -1234,6 +1237,7 @@ public class GameUI
         sfx.PlayGolden();
         double frenzy = s.FrenzyUntil, clickFrenzy = s.ClickFrenzyUntil;
         string msg = s.ApplyGoldenBone();
+        GameAnalytics.GoldenBoneCollected(s.ClickFrenzyUntil != clickFrenzy ? "click_frenzy" : s.FrenzyUntil != frenzy ? "frenzy" : "lucky");
         // A frenzy already shows up as the buff chip, with its countdown, so only the other rewards need a notification.
         if (s.FrenzyUntil == frenzy && s.ClickFrenzyUntil == clickFrenzy) ShowToast(msg, 6f);
         RefreshAll();
@@ -1244,6 +1248,7 @@ public class GameUI
         if (moneyBusy) return;
         HideMoneyBag();
         moneyBusy = true;
+        GameAnalytics.MoneyBagOpened();
         RewardedAds.Show(rewarded =>
         {
             moneyBusy = false;
@@ -1252,6 +1257,7 @@ public class GameUI
                 ShowToast(Loc.T("Sem recompensa desta vez. Assista ao anúncio até o fim!"), 5f);
                 return;
             }
+            GameAnalytics.RewardedAdWatched("money_bag");
             sfx.PlayGolden();
             ShowToast(s.ApplyMoneyBag(), 6f);
             RefreshAll();
