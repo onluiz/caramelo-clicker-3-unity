@@ -29,6 +29,7 @@ public static partial class Loc
         { "Tela: apaga em {0} min", "Pantalla: se apaga en {0} min" },
         { "Reiniciar progresso", "Reiniciar progreso" },
         { "Política de privacidade", "Política de privacidad" },
+        { "Opções de privacidade", "Opciones de privacidad" },
         { "Reiniciar", "Reiniciar" },
         { "Cancelar", "Cancelar" },
         { "Isso apaga todo o seu progresso e não pode ser desfeito. Tem certeza?", "Esto borra todo tu progreso y no se puede deshacer. ¿Seguro?" },

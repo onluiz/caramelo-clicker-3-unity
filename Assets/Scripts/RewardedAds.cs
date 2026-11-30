@@ -7,6 +7,7 @@ using GoogleMobileAds.Ump.Api;
 
 // Rewarded video ads. On Android it asks for consent (UMP) and then keeps one AdMob ad preloaded; in the Editor
 // it pretends an ad is always ready and always rewards; in every other build (WebGL) there are no ads at all.
+// Where UMP requires it, the settings offer a button to reopen the consent choices (ShowPrivacyOptions).
 // Development builds use Google's test ad, release builds the real unit, so the real one is never clicked by us.
 public static class RewardedAds
 {
@@ -16,7 +17,7 @@ public static class RewardedAds
 
 #if UNITY_ANDROID
     static RewardedAd ad;
-    static bool started, sdkReady, loading, ready;
+    static bool started, sdkStarting, sdkReady, loading, ready;
     static float retryAt;
 
     public static bool Ready => Application.isEditor || ready;
@@ -43,8 +44,45 @@ public static class RewardedAds
         }
     }
 
+    // True when UMP says the player must be able to change their consent later (e.g. in the EEA/UK); the settings
+    // then show a "privacy options" button. Unknown until the startup consent request has answered, so false before.
+    public static bool PrivacyOptionsRequired
+    {
+        get
+        {
+            if (!started) return false;
+            try
+            {
+                return ConsentInformation.PrivacyOptionsRequirementStatus == PrivacyOptionsRequirementStatus.Required;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+    }
+
+    // Reopens the consent form so the player can change their choice; if that now allows ads, start them.
+    public static void ShowPrivacyOptions()
+    {
+        try
+        {
+            ConsentForm.ShowPrivacyOptionsForm(error =>
+            {
+                if (error != null) Debug.LogWarning("Privacy options form: " + error.Message);
+                if (ConsentInformation.CanRequestAds()) InitializeSdk();
+            });
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("Privacy options form unavailable: " + e.Message);
+        }
+    }
+
     static void InitializeSdk()
     {
+        if (sdkStarting) return;
+        sdkStarting = true;
         MobileAds.Initialize(_ =>
         {
             sdkReady = true;
@@ -116,6 +154,10 @@ public static class RewardedAds
     public static bool Ready => Application.isEditor;
 
     public static void Begin() { }
+
+    public static bool PrivacyOptionsRequired => false;
+
+    public static void ShowPrivacyOptions() { }
 
     public static void Tick() { }
 
