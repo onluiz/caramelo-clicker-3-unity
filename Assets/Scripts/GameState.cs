@@ -44,7 +44,10 @@ public class GameState
     public double Time;
     public double FrenzyUntil;
     public double ClickFrenzyUntil;
-    public string OfflineMessage;
+    // Offline earnings waiting for the welcome back screen (already added to Petiscos); GameUI shows and clears them.
+    public double OfflineGain;
+    public double OfflineSeconds;
+    public bool OfflineCapped;
 
     bool dirty = true;
     double baseCps;
@@ -394,18 +397,42 @@ public class GameState
                 if (PrestigeDefs.ById.ContainsKey(id)) Blessings.Add(id);
         dirty = true;
 
-        if (data.savedAtTicks > 0)
-        {
-            double away = (DateTime.UtcNow - new DateTime(data.savedAtTicks, DateTimeKind.Utc)).TotalSeconds;
-            Recalc();
-            away = Math.Min(away, offlineSeconds);
-            double gain = BaseCps * away * offlineEfficiency;
-            if (away > 60 && gain >= 1)
-            {
-                Petiscos += gain;
-                TotalEarned += gain;
-                OfflineMessage = Loc.F("Bem-vindo de volta! Enquanto você estava fora, o Caramelo juntou {0} petiscos.", NumberFormat.Format(gain));
-            }
-        }
+        if (data.savedAtTicks > 0) ApplyOffline(new DateTime(data.savedAtTicks, DateTimeKind.Utc));
+    }
+
+    // Pays the offline earnings for the time since `since` (capped at 8h, or 12h with the "sono" blessing, at 50% or 80%)
+    // and adds them to OfflineGain for the welcome back screen. Called on load and when the app comes back from the
+    // background. Returns what was paid, 0 when the player was away a minute or less.
+    public double ApplyOffline(DateTime since)
+    {
+        double away = (DateTime.UtcNow - since).TotalSeconds;
+        Recalc();
+        bool capped = away >= offlineSeconds;
+        away = Math.Min(away, offlineSeconds);
+        double gain = BaseCps * away * offlineEfficiency;
+        if (away <= 60 || gain < 1) return 0;
+
+        Petiscos += gain;
+        TotalEarned += gain;
+        OfflineGain += gain;
+        OfflineSeconds = Math.Min(OfflineSeconds + away, offlineSeconds);
+        OfflineCapped |= capped;
+        return gain;
+    }
+
+    // The welcome back screen was closed: nothing is waiting for it any more.
+    public void ClearOffline()
+    {
+        OfflineGain = 0;
+        OfflineSeconds = 0;
+        OfflineCapped = false;
+    }
+
+    // The welcome back screen's "double" reward: the same amount again.
+    public void AddOfflineBonus(double amount)
+    {
+        if (amount <= 0) return;
+        Petiscos += amount;
+        TotalEarned += amount;
     }
 }

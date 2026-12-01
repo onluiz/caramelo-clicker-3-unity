@@ -124,9 +124,18 @@ public static class GameAnalytics
     // The falling money bag was tapped, which starts its rewarded ad.
     public static void MoneyBagOpened() => Log("money_bag_opened");
 
-    // A rewarded ad was watched to the end and paid out; placement says which reward it was for.
+    // A rewarded ad was watched to the end and paid out; placement says which reward it was for (money_bag, welcome_back).
     public static void RewardedAdWatched(string placement) =>
         Log("rewarded_ad_watched", ("placement", placement));
+
+    // The welcome back screen opened: minutes away that were paid (capped at the offline limit), and capped = 1 when the
+    // player was away longer than that limit.
+    public static void WelcomeBackShown(int awayMinutes, bool capped) =>
+        Log("welcome_back_shown", ("away_minutes", awayMinutes), ("capped", capped ? 1 : 0));
+
+    // "Double with an ad" tapped on the welcome back screen (rewarded_ad_watched with placement welcome_back follows when
+    // the ad pays out).
+    public static void WelcomeBackDoubleTapped() => Log("welcome_back_double_tap");
 
     // A rebirth ("Renascer"): the Ossos Celestiais it gave and the number of rebirths so far, this one included.
     public static void Prestige(double ossosGained, int ascensions) =>

@@ -22,6 +22,12 @@ public static class RewardedAds
 
     public static bool Ready => Application.isEditor || ready;
 
+    // Rewarded ads exist in this build (Android, or the Editor's fake ones); false on WebGL.
+    public static bool Supported => true;
+
+    // An ad is on screen. It pauses the app on Android, so the resume that follows must not count as time away.
+    public static bool Showing { get; private set; }
+
     static string Unit => Debug.isDebugBuild ? TestUnit : MoneyBagUnit;
 
     // Call once at startup; it never blocks and every failure just leaves the ads off.
@@ -131,12 +137,14 @@ public static class RewardedAds
         var current = ad;
         ad = null;
         ready = false;
+        Showing = true;
         bool rewarded = false, finished = false;
 
         void Finish()
         {
             if (finished) return;
             finished = true;
+            Showing = false;
             current.Destroy();
             retryAt = 0f;
             done(rewarded);
@@ -152,6 +160,10 @@ public static class RewardedAds
     }
 #else
     public static bool Ready => Application.isEditor;
+
+    public static bool Supported => Application.isEditor;
+
+    public static bool Showing => false;
 
     public static void Begin() { }
 

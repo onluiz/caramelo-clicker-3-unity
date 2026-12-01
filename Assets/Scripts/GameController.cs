@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -9,6 +10,7 @@ public class GameController : MonoBehaviour
     GameAudio sfx;
     GameUI ui;
     float saveTimer;
+    DateTime? pausedAt; // when the app went to the background (Android), to pay offline earnings when it comes back
 
     void Awake()
     {
@@ -37,9 +39,26 @@ public class GameController : MonoBehaviour
         }
     }
 
+    // On Android the game stops while in the background, so coming back pays the time away as offline earnings and
+    // shows the welcome back screen, like a cold start does. A rewarded ad also pauses the app; that is not time away.
+    // The Editor keeps running in the background (runInBackground), so there the time was never lost and is not paid.
     void OnApplicationPause(bool paused)
     {
-        if (paused && state != null) state.Save();
+        if (state == null) return;
+        if (paused)
+        {
+            state.Save();
+            pausedAt = RewardedAds.Showing || Application.isEditor ? (DateTime?)null : DateTime.UtcNow;
+            return;
+        }
+        if (pausedAt == null) return;
+        var since = pausedAt.Value;
+        pausedAt = null;
+        if (state.ApplyOffline(since) > 0)
+        {
+            state.Save();
+            ui.ShowWelcomeBack();
+        }
     }
 
     void OnApplicationFocus(bool focused)
