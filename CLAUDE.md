@@ -30,6 +30,8 @@ Gotchas learned the hard way:
 - Testing mutates the Editor's `PlayerPrefs` save (key `caramelo_clicker_save_v3`). Reset it before finishing (`GameState.ResetAll()` via reflection on `GameController.state`, then `PlayerPrefs.DeleteAll()`).
 - The active build target is WebGL. Release settings (Brotli + Decompression Fallback on, High stripping, no exceptions, Wasm 2023, 1 GB max memory) are already applied in Player Settings.
 
+CI: `.github/workflows/webgl.yml` (GameCI) builds WebGL on GitHub Actions for PRs and pushes to main that touch `Assets/`, `Packages/` or `ProjectSettings/`, uploads it as the `WebGL` artifact, and on a manual run with `commit_build` replaces `Build/WebGL` on main. It needs the `UNITY_LICENSE`, `UNITY_EMAIL` and `UNITY_PASSWORD` secrets; see `docs/ci-webgl.md`.
+
 To try a build locally: `python -m http.server 55553 -d Build/WebGL` then open `http://localhost:55553`. `Build/` is gitignored.
 
 To test on a phone, build a debug APK (the Android module is installed; IL2CPP, minSdk 25, signed with the debug key unless the release keystore is configured, see below) and install it with adb:
