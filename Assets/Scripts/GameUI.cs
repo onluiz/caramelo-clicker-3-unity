@@ -204,6 +204,18 @@ public class GameUI
 
     float toastTimer, uiTimer, counterTimer;
 
+    // Welcome back screen: shown when the player returns with offline earnings (cold start, or back from the background on
+    // Android). The earnings are already paid; the screen shows them and offers to double them with a rewarded ad.
+    const float WelcomeW = 700f, WelcomeH = 620f, WelcomeShortH = 500f; // the short height has no double button
+    const float WelcomeAdWait = 15f; // how long the double button waits for an ad to load before it gives up and hides
+    static readonly Color WelcomeGold = new Color(1f, 0.85f, 0.2f);
+    RectTransform welcomeRoot, welcomePanel;
+    TextMeshProUGUI welcomeTitleText, welcomeAwayText, welcomeAmountText, welcomeDoubleText, welcomeCollectText;
+    Button welcomeDoubleBtn, welcomeCollectBtn;
+    float welcomeAdTimer;
+    bool welcomeBusy, welcomeNoAd; // busy: the ad is on screen; noAd: no ad came in time, so the button is gone
+    int welcomeDoubleState = -1;    // what the double button shows now (see RefreshWelcomeDouble), to touch it only on change
+
     public GameUI(GameState state, GameAudio audio)
     {
         s = state;
@@ -215,6 +227,7 @@ public class GameUI
         BuildRightPanel();
         BuildOverlay();
         BuildSettings();
+        BuildWelcomeBack();
         ApplyLayout();
         ApplyLanguage();
 
@@ -222,7 +235,7 @@ public class GameUI
         GameAnalytics.Begin(); // before RewardedAds, so Firebase is up when UMP hands it the consent choices
         RewardedAds.Begin();
         RefreshAll();
-        if (!string.IsNullOrEmpty(s.OfflineMessage)) ShowToast(s.OfflineMessage, 8f);
+        if (s.OfflineGain > 0) ShowWelcomeBack();
         if (pendingToast != null)
         {
             ShowToast(pendingToast, 4f);
@@ -771,6 +784,156 @@ public class GameUI
         confirmRoot.gameObject.SetActive(false);
     }
 
+    void BuildWelcomeBack()
+    {
+        welcomeRoot = NewRect("WelcomeBack", canvasRect);
+        Stretch(welcomeRoot);
+
+        // Blocks taps on the game behind it; it does not close the screen, so the choice is always a button.
+        var dim = NewImage(welcomeRoot, "Dim", null, new Color(0f, 0f, 0f, 0.6f), false, true);
+        Stretch(dim.rectTransform);
+
+        var border = NewImage(welcomeRoot, "Panel", ProceduralArt.RoundedRect(), CardBorder, true, true);
+        welcomePanel = border.rectTransform;
+        Place(welcomePanel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(WelcomeW, WelcomeH));
+        var panel = NewImage(border.transform, "Inner", ProceduralArt.RoundedRect(), CardBg, true);
+        Box(panel.rectTransform, Vector2.zero, Vector2.one, new Vector2(6f, 6f), new Vector2(-6f, -6f));
+
+        welcomeTitleText = NewText(panel.transform, "Title", "", 54, CardText, TextAlignmentOptions.Center, FontStyles.Bold);
+        Place(welcomeTitleText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(640f, 80f));
+
+        welcomeAwayText = NewText(panel.transform, "Away", "", 34, Color.white, TextAlignmentOptions.Center);
+        Place(welcomeAwayText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(620f, 96f));
+        welcomeAwayText.textWrappingMode = TextWrappingModes.Normal;
+        welcomeAwayText.enableAutoSizing = true;
+        welcomeAwayText.fontSizeMin = 22f;
+        welcomeAwayText.fontSizeMax = 34f;
+
+        // The seated Caramelo next to the amount.
+        if (sitPose == null) sitPose = CropPose(rig.Frame(SitPoseFrame));
+        var dog = NewImage(panel.transform, "Dog", sitPose, Color.white);
+        dog.preserveAspect = true;
+        Place(dog.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-250f, -220f), new Vector2(120f, 120f));
+
+        welcomeAmountText = NewText(panel.transform, "Amount", "", 60, WelcomeGold, TextAlignmentOptions.Center, FontStyles.Bold);
+        Place(welcomeAmountText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(60f, -230f), new Vector2(480f, 100f));
+        welcomeAmountText.enableAutoSizing = true;
+        welcomeAmountText.fontSizeMin = 30f;
+        welcomeAmountText.fontSizeMax = 60f;
+
+        welcomeCollectBtn = NewButton(panel.transform, "CollectButton", "", 38, ProceduralArt.Hex("#8A5A2B"), Color.white, out _, out welcomeCollectText);
+        Place((RectTransform)welcomeCollectBtn.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(620f, 96f));
+        welcomeCollectBtn.onClick.AddListener(OnWelcomeCollect);
+
+        welcomeDoubleBtn = NewButton(panel.transform, "DoubleButton", "", 40, TabOn, Ink, out _, out welcomeDoubleText);
+        Place((RectTransform)welcomeDoubleBtn.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 140f), new Vector2(620f, 104f));
+        welcomeDoubleBtn.onClick.AddListener(OnWelcomeDouble);
+
+        welcomeRoot.gameObject.SetActive(false);
+    }
+
+    // Opens the welcome back screen for the offline earnings waiting in GameState, or refreshes it when more came in
+    // while it was open (back from the background again). Called by GameController after a resume, too.
+    public void ShowWelcomeBack()
+    {
+        if (s.OfflineGain <= 0) return;
+        bool wasOpen = welcomeRoot.gameObject.activeSelf;
+        if (!wasOpen)
+        {
+            SetSettingsOpen(false);
+            welcomeBusy = false;
+            welcomeNoAd = false;
+            welcomeAdTimer = WelcomeAdWait;
+            GameAnalytics.WelcomeBackShown((int)(s.OfflineSeconds / 60), s.OfflineCapped);
+        }
+
+        welcomeTitleText.text = Loc.T("Bem-vindo de volta!");
+        welcomeAwayText.text = Loc.F(s.OfflineCapped
+            ? "Você ficou fora mais de {0}. O Caramelo juntou o máximo:"
+            : "Enquanto você estava fora ({0}), o Caramelo juntou:", AwayText(s.OfflineSeconds));
+        welcomeAmountText.text = Loc.F("+{0} petiscos", NumberFormat.Format(s.OfflineGain));
+        welcomeCollectText.text = Loc.T("Coletar");
+        welcomeDoubleState = -1;
+        RefreshWelcomeDouble();
+        welcomeRoot.gameObject.SetActive(true);
+        FitSettingsPanel();
+    }
+
+    // "45min", "2h", "2h 15min".
+    static string AwayText(double seconds)
+    {
+        int minutes = Mathf.Max(1, (int)(seconds / 60));
+        int h = minutes / 60, m = minutes % 60;
+        if (h == 0) return m + "min";
+        return m == 0 ? h + "h" : h + "h " + m + "min";
+    }
+
+    // The double button: hidden where there are no ads (WebGL) or when none loaded in time, "loading" while one is on its
+    // way (the first seconds after a cold start, while UMP and AdMob start), tappable once an ad is ready.
+    void RefreshWelcomeDouble()
+    {
+        int state = !RewardedAds.Supported || welcomeNoAd ? 0 : welcomeBusy || !RewardedAds.Ready ? 1 : 2;
+        if (state == welcomeDoubleState) return;
+        welcomeDoubleState = state;
+
+        welcomeDoubleBtn.gameObject.SetActive(state != 0);
+        welcomeDoubleBtn.interactable = state == 2;
+        welcomeDoubleText.text = state == 2 ? Loc.T("Dobrar com anúncio") : Loc.T("Carregando anúncio...");
+        welcomeCollectBtn.interactable = !welcomeBusy;
+        welcomePanel.sizeDelta = new Vector2(WelcomeW, state == 0 ? WelcomeShortH : WelcomeH);
+        FitSettingsPanel();
+    }
+
+    void UpdateWelcomeBack(float dt)
+    {
+        if (!welcomeBusy && !welcomeNoAd && !RewardedAds.Ready)
+        {
+            welcomeAdTimer -= dt;
+            if (welcomeAdTimer <= 0f) welcomeNoAd = true;
+        }
+        RefreshWelcomeDouble();
+    }
+
+    void OnWelcomeCollect()
+    {
+        if (welcomeBusy) return;
+        sfx.PlayClick();
+        CloseWelcomeBack();
+        RefreshAll();
+    }
+
+    void OnWelcomeDouble()
+    {
+        if (welcomeBusy || !RewardedAds.Ready) return;
+        welcomeBusy = true;
+        RefreshWelcomeDouble();
+        GameAnalytics.WelcomeBackDoubleTapped();
+        RewardedAds.Show(rewarded =>
+        {
+            welcomeBusy = false;
+            double bonus = s.OfflineGain;
+            CloseWelcomeBack();
+            if (!rewarded)
+            {
+                // The earnings themselves were already paid; only the double is lost.
+                ShowToast(Loc.T("Sem recompensa desta vez. Assista ao anúncio até o fim!"), 5f);
+                return;
+            }
+            GameAnalytics.RewardedAdWatched("welcome_back");
+            s.AddOfflineBonus(bonus);
+            s.Save();
+            sfx.PlayGolden();
+            ShowToast(Loc.F("Dobrado! +{0} petiscos!", NumberFormat.Format(bonus)), 6f);
+            RefreshAll();
+        });
+    }
+
+    void CloseWelcomeBack()
+    {
+        s.ClearOffline();
+        welcomeRoot.gameObject.SetActive(false);
+    }
+
     // Re-applies every text that is not refreshed continuously (labels and row names/descriptions).
     void ApplyLanguage()
     {
@@ -836,6 +999,10 @@ public class GameUI
         settingsPanel.localScale = new Vector3(k, k, 1f);
         settingsPanel.sizeDelta = new Vector2(PanelW, Mathf.Min(settingsFullH, canvasH * Margin / k));
         confirmPanel.localScale = new Vector3(k, k, 1f);
+
+        if (welcomePanel == null) return;
+        float kw = Mathf.Min(uiK, canvasW * Margin / WelcomeW, canvasH * Margin / welcomePanel.sizeDelta.y);
+        welcomePanel.localScale = new Vector3(kw, kw, 1f);
     }
 
     // Shows or hides the privacy options button, pushing the buttons below it down (or back up) and growing the panel.
@@ -1721,7 +1888,8 @@ public class GameUI
 
     public void Update(float dt)
     {
-        if (settingsRoot.gameObject.activeSelf) FitSettingsPanel(); // the canvas may resize after ApplyLayout ran
+        bool welcomeOpen = welcomeRoot.gameObject.activeSelf;
+        if (settingsRoot.gameObject.activeSelf || welcomeOpen) FitSettingsPanel(); // the canvas may resize after ApplyLayout ran
         clock += dt;
         awake.Update(dt);
 
@@ -1746,8 +1914,17 @@ public class GameUI
         UpdateToast(dt);
         UpdateFloats(dt);
         UpdateFalling(dt);
-        UpdateGolden(dt);
-        UpdateMoneyBag(dt);
+        if (welcomeOpen)
+        {
+            // The golden bone and the money bag wait behind the welcome back screen (the bag would use up its ad).
+            RewardedAds.Tick();
+            UpdateWelcomeBack(dt);
+        }
+        else
+        {
+            UpdateGolden(dt);
+            UpdateMoneyBag(dt);
+        }
 
         if (ascendConfirmTimer > 0f)
         {
