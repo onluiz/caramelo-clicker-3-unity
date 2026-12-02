@@ -16,9 +16,11 @@ O código já registra os eventos do jogo (`Assets/Scripts/GameAnalytics.cs`), m
 | `building_purchase` | `building_id` (chave em `GameDefs`), `count` (quantos nesta compra), `owned` (total depois da compra) | Compra de construção na loja. |
 | `golden_bone_collected` | `effect`: `lucky`, `frenzy` ou `click_frenzy` | Toque no osso dourado. |
 | `money_bag_opened` | | Toque na sacola de moedas (abre o anúncio recompensado). |
-| `rewarded_ad_watched` | `placement`: `money_bag` ou `welcome_back` | Anúncio recompensado assistido até o fim e pago. |
+| `rewarded_ad_watched` | `placement`: `money_bag`, `welcome_back` ou `daily_reward` | Anúncio recompensado assistido até o fim e pago. |
 | `welcome_back_shown` | `away_minutes` (minutos pagos, até o limite offline), `capped` (1 se ficou fora mais que o limite) | A tela de "bem-vindo de volta" abriu (ao abrir o app ou ao voltar do segundo plano). |
 | `welcome_back_double_tap` | | Toque em "Dobrar com anúncio" na tela de boas-vindas. Taxa de toque = este evento / `welcome_back_shown`. |
+| `daily_reward_claimed` | `day` (1 a 7, dia da sequência), `streak_broken` (1 se a sequência recomeçou porque o jogador pulou um dia) | A recompensa diária foi recebida (ela é paga quando a tela abre). Tamanho das sequências = distribuição de `day`. |
+| `daily_reward_double_tap` | `day` | Toque em "Dobrar com anúncio" na tela da recompensa diária. |
 | `prestige` | `ossos_gained`, `ascensions` (contando este) | Renascimento confirmado. |
 
 Para ver D1/D7: Firebase > Analytics > Retenção usa o `first_open` automático. Para cortar por evento (ex.: retenção de quem renasceu), crie audiências ou use o export para o BigQuery.

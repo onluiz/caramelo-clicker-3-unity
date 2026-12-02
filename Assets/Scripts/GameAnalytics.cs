@@ -124,7 +124,8 @@ public static class GameAnalytics
     // The falling money bag was tapped, which starts its rewarded ad.
     public static void MoneyBagOpened() => Log("money_bag_opened");
 
-    // A rewarded ad was watched to the end and paid out; placement says which reward it was for (money_bag, welcome_back).
+    // A rewarded ad was watched to the end and paid out; placement says which reward it was for (money_bag,
+    // welcome_back, daily_reward).
     public static void RewardedAdWatched(string placement) =>
         Log("rewarded_ad_watched", ("placement", placement));
 
@@ -136,6 +137,15 @@ public static class GameAnalytics
     // "Double with an ad" tapped on the welcome back screen (rewarded_ad_watched with placement welcome_back follows when
     // the ad pays out).
     public static void WelcomeBackDoubleTapped() => Log("welcome_back_double_tap");
+
+    // Today's daily login reward was claimed (paid when its screen opens): day is the streak day (1..7), streak_broken = 1
+    // when a missed day sent the streak back to day 1.
+    public static void DailyRewardClaimed(int day, bool streakBroken) =>
+        Log("daily_reward_claimed", ("day", day), ("streak_broken", streakBroken ? 1 : 0));
+
+    // "Double with an ad" tapped on the daily reward screen (rewarded_ad_watched with placement daily_reward follows when
+    // the ad pays out).
+    public static void DailyRewardDoubleTapped(int day) => Log("daily_reward_double_tap", ("day", day));
 
     // A rebirth ("Renascer"): the Ossos Celestiais it gave and the number of rebirths so far, this one included.
     public static void Prestige(double ossosGained, int ascensions) =>

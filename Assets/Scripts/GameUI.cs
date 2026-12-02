@@ -216,6 +216,23 @@ public class GameUI
     bool welcomeBusy, welcomeNoAd; // busy: the ad is on screen; noAd: no ad came in time, so the button is gone
     int welcomeDoubleState = -1;    // what the double button shows now (see RefreshWelcomeDouble), to touch it only on change
 
+    // Daily login reward screen: a 7-day calendar (DailyRewards). Opens on its own, about a second after nothing else is on
+    // screen, once per local day (cold start, back from the background, or the game left open past midnight). The reward
+    // is paid when it opens; the screen shows it and offers to double it with a rewarded ad, like the welcome back screen.
+    const float DailyW = 860f, DailyH = 740f, DailyShortH = 620f; // the short height has no double button
+    const float DailyCellW = 108f, DailyCellH = 150f, DailyCellGap = 8f;
+    static readonly Color DailyDone = ProceduralArt.Hex("#5E7D3A");   // days already claimed in this streak
+    static readonly Color DailyTodayText = ProceduralArt.Hex("#4A2108");
+    RectTransform dailyRoot, dailyPanel;
+    TextMeshProUGUI dailyTitleText, dailyStreakText, dailyAmountText, dailyDoubleText, dailyCollectText;
+    Button dailyDoubleBtn, dailyCollectBtn;
+    readonly Image[] dailyCellBg = new Image[DailyRewards.Days];
+    readonly Image[] dailyCellIcon = new Image[DailyRewards.Days];
+    readonly TextMeshProUGUI[] dailyCellText = new TextMeshProUGUI[DailyRewards.Days];
+    float dailyAdTimer, dailyCheckTimer = 1f;
+    bool dailyBusy, dailyNoAd;
+    int dailyDoubleState = -1;
+
     public GameUI(GameState state, GameAudio audio)
     {
         s = state;
@@ -228,6 +245,7 @@ public class GameUI
         BuildOverlay();
         BuildSettings();
         BuildWelcomeBack();
+        BuildDaily();
         ApplyLayout();
         ApplyLanguage();
 
@@ -594,7 +612,7 @@ public class GameUI
 
         // The title and the close button stay fixed; everything between them scrolls when the panel is short.
         const float SettingsTop = 110f, SettingsBottom = 174f;
-        float contentH = DevMode.Enabled ? 1204f : 772f;
+        float contentH = DevMode.Enabled ? 1312f : 772f;
         settingsFullH = SettingsTop + contentH + SettingsBottom;
         border.rectTransform.sizeDelta = new Vector2(780f, settingsFullH);
 
@@ -692,6 +710,16 @@ public class GameUI
                 forceNightText.text = sky.ForceNight ? "Forçar noite: ligado" : "Forçar noite: desligado";
             });
             forceNightText.text = "Forçar noite: desligado";
+
+            // Moves the last daily reward claim one day back, so the next day of the streak can be tested.
+            var dailyBtn = NewButton(box, "DevDailyButton", "Recompensa diária: +1 dia", 38, ProceduralArt.Hex("#8A5A2B"), Color.white, out _, out _);
+            Place((RectTransform)dailyBtn.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -1206f), new Vector2(640f, 96f));
+            dailyBtn.onClick.AddListener(() =>
+            {
+                s.DevShiftDaily(1);
+                SetSettingsOpen(false);
+                dailyCheckTimer = 0f;
+            });
 
             var field = NewImage(box, "DevAmount", ProceduralArt.RoundedRect(), ProceduralArt.Hex("#2B1A0E"), true, true);
             Place(field.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -882f), new Vector2(640f, 96f));
@@ -934,6 +962,189 @@ public class GameUI
         welcomeRoot.gameObject.SetActive(false);
     }
 
+    void BuildDaily()
+    {
+        dailyRoot = NewRect("DailyReward", canvasRect);
+        Stretch(dailyRoot);
+
+        // Blocks taps on the game behind it; it does not close the screen, so the choice is always a button.
+        var dim = NewImage(dailyRoot, "Dim", null, new Color(0f, 0f, 0f, 0.6f), false, true);
+        Stretch(dim.rectTransform);
+
+        var border = NewImage(dailyRoot, "Panel", ProceduralArt.RoundedRect(), CardBorder, true, true);
+        dailyPanel = border.rectTransform;
+        Place(dailyPanel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(DailyW, DailyH));
+        var panel = NewImage(border.transform, "Inner", ProceduralArt.RoundedRect(), CardBg, true);
+        Box(panel.rectTransform, Vector2.zero, Vector2.one, new Vector2(6f, 6f), new Vector2(-6f, -6f));
+
+        dailyTitleText = NewText(panel.transform, "Title", "", 54, CardText, TextAlignmentOptions.Center, FontStyles.Bold);
+        Place(dailyTitleText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(780f, 80f));
+
+        dailyStreakText = NewText(panel.transform, "Streak", "", 32, Color.white, TextAlignmentOptions.Center);
+        Place(dailyStreakText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -108f), new Vector2(780f, 84f));
+        dailyStreakText.textWrappingMode = TextWrappingModes.Normal;
+        dailyStreakText.enableAutoSizing = true;
+        dailyStreakText.fontSizeMin = 22f;
+        dailyStreakText.fontSizeMax = 32f;
+
+        // The 7 days in a row; day 7 has the golden bone.
+        float rowW = DailyRewards.Days * DailyCellW + (DailyRewards.Days - 1) * DailyCellGap;
+        for (int i = 0; i < DailyRewards.Days; i++)
+        {
+            float x = -rowW / 2f + DailyCellW / 2f + i * (DailyCellW + DailyCellGap);
+            var cell = NewImage(panel.transform, "Day" + (i + 1), ProceduralArt.RoundedRect(), TabOff, true);
+            Place(cell.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(x, -200f), new Vector2(DailyCellW, DailyCellH));
+            var label = NewText(cell.transform, "Label", "", 26, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
+            Place(label.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(DailyCellW - 8f, 40f));
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 16f;
+            label.fontSizeMax = 26f;
+            bool last = i == DailyRewards.Days - 1;
+            var icon = NewImage(cell.transform, "Icon", last ? ProceduralArt.GoldenBone() : IconLoader.Load("petisco"), Color.white);
+            icon.preserveAspect = true;
+            Place(icon.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(last ? 88f : 72f, last ? 88f : 72f));
+            dailyCellBg[i] = cell;
+            dailyCellIcon[i] = icon;
+            dailyCellText[i] = label;
+        }
+
+        dailyAmountText = NewText(panel.transform, "Amount", "", 60, WelcomeGold, TextAlignmentOptions.Center, FontStyles.Bold);
+        Place(dailyAmountText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -364f), new Vector2(760f, 90f));
+        dailyAmountText.enableAutoSizing = true;
+        dailyAmountText.fontSizeMin = 30f;
+        dailyAmountText.fontSizeMax = 60f;
+
+        dailyCollectBtn = NewButton(panel.transform, "CollectButton", "", 38, ProceduralArt.Hex("#8A5A2B"), Color.white, out _, out dailyCollectText);
+        Place((RectTransform)dailyCollectBtn.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(620f, 96f));
+        dailyCollectBtn.onClick.AddListener(OnDailyCollect);
+
+        dailyDoubleBtn = NewButton(panel.transform, "DoubleButton", "", 40, TabOn, Ink, out _, out dailyDoubleText);
+        Place((RectTransform)dailyDoubleBtn.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 140f), new Vector2(620f, 104f));
+        dailyDoubleBtn.onClick.AddListener(OnDailyDouble);
+
+        dailyRoot.gameObject.SetActive(false);
+    }
+
+    // About once a second while nothing else is on screen: claims and shows today's daily reward when it is waiting.
+    void CheckDaily(float dt)
+    {
+        dailyCheckTimer -= dt;
+        if (dailyCheckTimer > 0f) return;
+        dailyCheckTimer = 1f;
+        if (settingsRoot.gameObject.activeSelf || moneyBusy || RewardedAds.Showing || !s.DailyAvailable) return;
+        ShowDaily();
+    }
+
+    void ShowDaily()
+    {
+        if (s.ClaimDaily() <= 0) return;
+        s.Save();
+        int day = s.DailyGainDay;
+        GameAnalytics.DailyRewardClaimed(day, s.DailyBroken);
+
+        dailyBusy = false;
+        dailyNoAd = false;
+        dailyAdTimer = WelcomeAdWait;
+
+        dailyTitleText.text = Loc.T("Recompensa diária");
+        if (day == DailyRewards.Days)
+            dailyStreakText.text = Loc.F("Dia {0}: o prêmio maior, e ainda Frenesi por {1}s!", day, DailyRewards.Day7FrenzySeconds);
+        else if (s.DailyBroken)
+            dailyStreakText.text = Loc.T("Você pulou um dia e a sequência recomeçou. Volte amanhã para o dia 2!");
+        else
+            dailyStreakText.text = Loc.F("Dia {0} de {1}. Volte amanhã para o próximo prêmio!", day, DailyRewards.Days);
+
+        for (int i = 0; i < DailyRewards.Days; i++)
+        {
+            int d = i + 1;
+            bool done = d < day, today = d == day;
+            dailyCellBg[i].color = today ? TabOn : done ? DailyDone : TabOff;
+            dailyCellText[i].text = Loc.F("Dia {0}", d);
+            dailyCellText[i].color = today ? DailyTodayText : Color.white;
+            dailyCellIcon[i].color = new Color(1f, 1f, 1f, done ? 0.45f : 1f);
+            float k = today ? 1.1f : 1f;
+            dailyCellBg[i].rectTransform.localScale = new Vector3(k, k, 1f);
+        }
+        dailyCellBg[day - 1].transform.SetAsLastSibling(); // the enlarged cell is drawn over its neighbours
+
+        dailyAmountText.text = Loc.F("+{0} petiscos", NumberFormat.Format(s.DailyGain));
+        dailyCollectText.text = Loc.T("Coletar");
+        dailyDoubleState = -1;
+        RefreshDailyDouble();
+        sfx.PlayGolden();
+        dailyRoot.gameObject.SetActive(true);
+        FitSettingsPanel();
+        RefreshAll();
+    }
+
+    // The double button, like the welcome back one: hidden where there are no ads or none loaded in time, "loading" while
+    // one is on its way, tappable once an ad is ready.
+    void RefreshDailyDouble()
+    {
+        int state = !RewardedAds.Supported || dailyNoAd ? 0 : dailyBusy || !RewardedAds.Ready ? 1 : 2;
+        if (state == dailyDoubleState) return;
+        dailyDoubleState = state;
+
+        dailyDoubleBtn.gameObject.SetActive(state != 0);
+        dailyDoubleBtn.interactable = state == 2;
+        dailyDoubleText.text = state == 2 ? Loc.T("Dobrar com anúncio") : Loc.T("Carregando anúncio...");
+        dailyCollectBtn.interactable = !dailyBusy;
+        dailyPanel.sizeDelta = new Vector2(DailyW, state == 0 ? DailyShortH : DailyH);
+        FitSettingsPanel();
+    }
+
+    void UpdateDaily(float dt)
+    {
+        if (!dailyBusy && !dailyNoAd && !RewardedAds.Ready)
+        {
+            dailyAdTimer -= dt;
+            if (dailyAdTimer <= 0f) dailyNoAd = true;
+        }
+        RefreshDailyDouble();
+    }
+
+    void OnDailyCollect()
+    {
+        if (dailyBusy) return;
+        sfx.PlayClick();
+        if (CloseDaily()) ShowToast(Loc.F("Frenesi! Produção x{0} por {1}s!", GameState.FrenzyMultiplier, DailyRewards.Day7FrenzySeconds), 5f);
+        RefreshAll();
+    }
+
+    void OnDailyDouble()
+    {
+        if (dailyBusy || !RewardedAds.Ready) return;
+        dailyBusy = true;
+        RefreshDailyDouble();
+        GameAnalytics.DailyRewardDoubleTapped(s.DailyGainDay);
+        RewardedAds.Show(rewarded =>
+        {
+            dailyBusy = false;
+            double bonus = s.DailyGain;
+            CloseDaily();
+            if (!rewarded)
+            {
+                // The reward itself was already paid; only the double is lost.
+                ShowToast(Loc.T("Sem recompensa desta vez. Assista ao anúncio até o fim!"), 5f);
+                return;
+            }
+            GameAnalytics.RewardedAdWatched("daily_reward");
+            s.AddDailyBonus(bonus);
+            s.Save();
+            sfx.PlayGolden();
+            ShowToast(Loc.F("Dobrado! +{0} petiscos!", NumberFormat.Format(bonus)), 6f);
+            RefreshAll();
+        });
+    }
+
+    // Returns true when closing started day 7's frenzy.
+    bool CloseDaily()
+    {
+        bool frenzy = s.FinishDaily();
+        dailyRoot.gameObject.SetActive(false);
+        return frenzy;
+    }
+
     // Re-applies every text that is not refreshed continuously (labels and row names/descriptions).
     void ApplyLanguage()
     {
@@ -1003,6 +1214,10 @@ public class GameUI
         if (welcomePanel == null) return;
         float kw = Mathf.Min(uiK, canvasW * Margin / WelcomeW, canvasH * Margin / welcomePanel.sizeDelta.y);
         welcomePanel.localScale = new Vector3(kw, kw, 1f);
+
+        if (dailyPanel == null) return;
+        float kd = Mathf.Min(uiK, canvasW * Margin / DailyW, canvasH * Margin / dailyPanel.sizeDelta.y);
+        dailyPanel.localScale = new Vector3(kd, kd, 1f);
     }
 
     // Shows or hides the privacy options button, pushing the buttons below it down (or back up) and growing the panel.
@@ -1888,8 +2103,8 @@ public class GameUI
 
     public void Update(float dt)
     {
-        bool welcomeOpen = welcomeRoot.gameObject.activeSelf;
-        if (settingsRoot.gameObject.activeSelf || welcomeOpen) FitSettingsPanel(); // the canvas may resize after ApplyLayout ran
+        bool welcomeOpen = welcomeRoot.gameObject.activeSelf, dailyOpen = dailyRoot.gameObject.activeSelf;
+        if (settingsRoot.gameObject.activeSelf || welcomeOpen || dailyOpen) FitSettingsPanel(); // the canvas may resize after ApplyLayout ran
         clock += dt;
         awake.Update(dt);
 
@@ -1914,16 +2129,19 @@ public class GameUI
         UpdateToast(dt);
         UpdateFloats(dt);
         UpdateFalling(dt);
-        if (welcomeOpen)
+        if (welcomeOpen || dailyOpen)
         {
-            // The golden bone and the money bag wait behind the welcome back screen (the bag would use up its ad).
+            // The golden bone and the money bag wait behind the welcome back and daily reward screens (the bag would use
+            // up their ad). Both can be open at once when the app comes back from the background while the daily one is up.
             RewardedAds.Tick();
-            UpdateWelcomeBack(dt);
+            if (welcomeOpen) UpdateWelcomeBack(dt);
+            if (dailyOpen) UpdateDaily(dt);
         }
         else
         {
             UpdateGolden(dt);
             UpdateMoneyBag(dt);
+            CheckDaily(dt);
         }
 
         if (ascendConfirmTimer > 0f)
