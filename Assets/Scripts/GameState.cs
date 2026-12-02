@@ -17,6 +17,8 @@ public class SaveData
     public int ascensions;
     public string[] blessings;
     public int parkDogs;
+    public int dailyDay;        // streak day of the last daily reward claimed, 1..7 (0 = never)
+    public long dailyDateTicks; // local calendar date of that claim
 }
 
 public class GameState
@@ -48,6 +50,14 @@ public class GameState
     public double OfflineGain;
     public double OfflineSeconds;
     public bool OfflineCapped;
+
+    // Daily login reward (DailyRewards): the streak survives a rebirth, only a full reset clears it.
+    public int DailyDay;          // streak day of the last claim, 1..7 (0 = never claimed)
+    public long DailyDateTicks;   // local date of the last claim, as DateTime ticks (0 = never)
+    // What the daily reward screen shows (already paid); GameUI clears it with FinishDaily.
+    public double DailyGain;
+    public int DailyGainDay;
+    public bool DailyBroken;
 
     bool dirty = true;
     double baseCps;
@@ -154,6 +164,16 @@ public class GameState
         double gain = Cps * dt;
         Petiscos += gain;
         TotalEarned += gain;
+    }
+
+    // A click's value without the click frenzy, for rewards counted in clicks.
+    double BaseClickValue
+    {
+        get
+        {
+            Recalc();
+            return clickMult * (1 + BaseCps * clickPercent);
+        }
     }
 
     public double Click()
@@ -280,6 +300,57 @@ public class GameState
         return Loc.F("Achado na lixeira! +{0} petiscos!", NumberFormat.Format(gain));
     }
 
+    DateTime DailyLastDate => DailyDateTicks > 0 ? new DateTime(DailyDateTicks) : DateTime.MinValue;
+
+    // Today's daily reward has not been claimed yet.
+    public bool DailyAvailable => (DailyDay > 0 || Clicks >= DailyRewards.FirstClaimMinClicks)
+        && DailyRewards.NextDay(DailyDay, DailyLastDate, DateTime.Now, out _) > 0;
+
+    // Claims today's daily reward: pays it, moves the streak on and keeps the amount in DailyGain for the screen.
+    // Returns what was paid, 0 when it was already claimed today.
+    public double ClaimDaily()
+    {
+        if (!DailyAvailable) return 0;
+        int day = DailyRewards.NextDay(DailyDay, DailyLastDate, DateTime.Now, out bool broken);
+        if (day <= 0) return 0;
+
+        double gain = Math.Max(BaseCps * DailyRewards.MinutesOf(day) * 60, BaseClickValue * DailyRewards.ClicksOf(day));
+        Petiscos += gain;
+        TotalEarned += gain;
+        DailyDay = day;
+        DailyDateTicks = DateTime.Now.Date.Ticks;
+        DailyGain = gain;
+        DailyGainDay = day;
+        DailyBroken = broken;
+        return gain;
+    }
+
+    // The daily reward screen's "double" reward: the same amount again.
+    public void AddDailyBonus(double amount)
+    {
+        if (amount <= 0) return;
+        Petiscos += amount;
+        TotalEarned += amount;
+    }
+
+    // The daily reward screen was closed. Day 7 starts its frenzy now, so it is not spent while the screen is open.
+    // Returns true when it did.
+    public bool FinishDaily()
+    {
+        bool frenzy = DailyGain > 0 && DailyGainDay == DailyRewards.Days;
+        if (frenzy) FrenzyUntil = Math.Max(FrenzyUntil, Time) + DailyRewards.Day7FrenzySeconds;
+        DailyGain = 0;
+        DailyGainDay = 0;
+        DailyBroken = false;
+        return frenzy;
+    }
+
+    // Dev helper: pretends the last daily claim was `days` earlier, so the next day's reward can be tested.
+    public void DevShiftDaily(int days)
+    {
+        if (DailyDateTicks > 0) DailyDateTicks = new DateTime(DailyDateTicks).AddDays(-days).Ticks;
+    }
+
     public bool IsBlessed(BlessingDef b) { return Blessings.Contains(b.Id); }
 
     public bool TryBuyBlessing(BlessingDef b)
@@ -333,6 +404,8 @@ public class GameState
         LifetimeBase = 0;
         Ascensions = 0;
         ParkDogs = 0;
+        DailyDay = 0;
+        DailyDateTicks = 0;
         Blessings.Clear();
         Array.Clear(Owned, 0, Owned.Length);
         Upgrades.Clear();
@@ -358,6 +431,8 @@ public class GameState
             lifetimeBase = LifetimeBase,
             ascensions = Ascensions,
             parkDogs = ParkDogs,
+            dailyDay = DailyDay,
+            dailyDateTicks = DailyDateTicks,
             blessings = new string[Blessings.Count],
         };
         Upgrades.CopyTo(data.upgrades);
@@ -391,6 +466,8 @@ public class GameState
         LifetimeBase = data.lifetimeBase;
         Ascensions = data.ascensions;
         ParkDogs = Math.Clamp(data.parkDogs, 0, ParkCapacity);
+        DailyDay = Math.Clamp(data.dailyDay, 0, DailyRewards.Days);
+        DailyDateTicks = data.dailyDateTicks > 0 && data.dailyDateTicks <= DateTime.MaxValue.Ticks ? data.dailyDateTicks : 0;
         Blessings.Clear();
         if (data.blessings != null)
             foreach (var id in data.blessings)
