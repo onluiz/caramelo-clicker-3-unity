@@ -21,6 +21,8 @@ python -m http.server 55553 -d Build/WebGL
 
 e abra `http://localhost:55553`. A pasta `Build/` está no `.gitignore`.
 
+O build também pode ser gerado no GitHub Actions, sem o Editor: veja [docs/ci-webgl.md](docs/ci-webgl.md).
+
 ## Deploy no Vercel
 
 O Vercel não roda o Unity, então o deploy é feito a partir do build já gerado, pela CLI.
